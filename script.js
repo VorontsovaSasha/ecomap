@@ -1,4 +1,4 @@
-const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
+const SUPABASE_URL = 'https://qcoqommtcutnncovztez.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iIlWLW5C4sW_uzuu_byj-A_KrB3OkSm';
 const ADMIN_EMAIL = 'htmlsaborks210@gmail.com';
 
@@ -31,7 +31,7 @@ const map = L.map('map', {
     maxBoundsViscosity: 0.2
 });
 
-var tileHost = 'https://' + 'tile2.maps.' + '2gis' + '.com/tiles?x={x}&y={y}&z={z}';
+var tileHost = 'https://tile2.maps.2gis.com/tiles?x={x}&y={y}&z={z}';
 L.tileLayer(tileHost, {
     maxZoom: 18
 }).addTo(map);
