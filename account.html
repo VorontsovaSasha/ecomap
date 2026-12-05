@@ -168,7 +168,7 @@
                         body: JSON.stringify({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: [] })
                     });
                 }
-                const found = users[0];
+                const found = users.at(0);
                 if (!found || found.password !== password) {
                     showError('Неверный email или пароль.');
                     return;
@@ -199,7 +199,7 @@
                     method: 'POST',
                     body: JSON.stringify({ name: name, email: email, password: password, role: role, favorites: [] })
                 });
-                currentUser = created[0];
+               currentUser = created.at(0);
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
                 renderCabinet();
             } catch (err) {
