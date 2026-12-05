@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ЭкоКарта Филёвского парка — Экология и маршруты района</title>
+    
+    <!-- Подключение шрифтов -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Подключение стилей (ЭТО ВАЖНО) -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="landing-page">
+    <header class="header">
+        <div class="logo">🌿 ЭкоКарта: Филёвский парк</div>
+        <div class="header-actions">
+            <a href="map.html" class="nav-link">Открыть карту</a>
+            <a href="account.html" id="headerAuthBtn" class="btn-auth">Войти / Регистрация</a>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-content">
+            <span class="hero-tag">Экологический навигатор района Филёвский парк</span>
+            <h1>Интерактивная карта раздельного сбора и зелёных троп</h1>
+            <p>
+                Находите ближайшие пункты сдачи батареек, старой одежды и вторсырья, 
+                а также планируйте прогулки по живописным экологическим маршрутам парка «Фили» с точной протяжённостью.
+            </p>
+            <div class="hero-buttons">
+                <a href="map.html" class="btn-primary">Перейти к карте</a>
+                <a href="account.html" id="heroAuthBtn" class="btn-secondary">👤 Войти / Регистрация</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="features-section">
+        <h2>Что отмечено на карте района?</h2>
+                <div class="features-grid">
+            <a href="map.html" class="photo-card card-batteries">
+                <div class="photo-card-overlay"></div>
+                <div class="photo-card-content">
+                    <span class="photo-card-badge">🔋 Экобоксы</span>
+                    <h3>Приём батареек</h3>
+                    <p>Специальные контейнеры в магазинах, ТЦ и МФЦ района.</p>
+                </div>
+            </a>
+
+            <a href="map.html" class="photo-card card-clothes">
+                <div class="photo-card-overlay"></div>
+                <div class="photo-card-content">
+                    <span class="photo-card-badge">👕 Текстиль</span>
+                    <h3>Старая одежда</h3>
+                    <p>Боксы благотворительных фондов для вещей и обуви.</p>
+                </div>
+            </a>
+
+            <a href="map.html" class="photo-card card-recycle">
+                <div class="photo-card-overlay"></div>
+                <div class="photo-card-content">
+                    <span class="photo-card-badge">♻ РСО</span>
+                    <h3>Вторсырьё</h3>
+                    <p>Сетчатые контейнеры для пластика, бумаги, стекла и металла.</p>
+                </div>
+            </a>
+
+            <a href="map.html" class="photo-card card-trails">
+                <div class="photo-card-overlay"></div>
+                <div class="photo-card-content">
+                    <span class="photo-card-badge">🥾 Маршруты</span>
+                    <h3>Зелёные тропы</h3>
+                    <p>Прогулки по парку «Фили» и вдоль Москвы-реки.</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <section class="roles-banner">
+        <div class="roles-box">
+            <h3>Помогайте развивать экокарту района</h3>
+            <p>Зарегистрируйтесь или войдите в аккаунт, чтобы сохранять удобные пункты приёма в <b>Избранное</b> и отмечать новые точки на карте.</p>
+            <a href="account.html" id="bannerAuthBtn" class="btn-primary">Создать аккаунт / Войти</a>
+        </div>
+    </section>
+
+    <footer class="footer">
+        © 2026 ЭкоКарта района Филёвский парк — Интерактивный экологический путеводитель
+    </footer>
+
+    <script>
+        const currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+        if (currentUser) {
+            const label = currentUser.role === 'admin' ? `🛡️ ${currentUser.name}` : `👤 ${currentUser.name}`;
+            document.getElementById('headerAuthBtn').textContent = label;
+            document.getElementById('heroAuthBtn').textContent = 'Перейти в личный кабинет';
+            document.getElementById('bannerAuthBtn').textContent = 'Открыть личный кабинет';
+        }
+    </script>
+
+</body>
+</html>

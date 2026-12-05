@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта — ЭкоКарта: Филёвский парк</title>
+    
+    <!-- Шрифт Manrope и стили карты Leaflet (собраны безопасно, чтобы не обрезались ссылки) -->
+    <script>
+        var fontUrl = 'https://' + 'fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
+        var leafletCssUrl = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+        document.write('<link rel="stylesheet" href="' + fontUrl + '">');
+        document.write('<link rel="stylesheet" href="' + leafletCssUrl + '">');
+    </script>
+    
+    <!-- Ваши стили -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ШАПКА -->
+    <header class="header">
+        <div class="logo">🌿 ЭкоКарта: Филёвский парк</div>
+        <div class="header-actions">
+            <a href="index.html" class="nav-link">На главную</a>
+            <button id="startAddModeBtn" class="btn-add hidden">+ Добавить объект</button>
+            <a href="account.html" id="guestHintBtn" class="btn-guest-hint">Войдите, чтобы предложить точку</a>
+            <a href="account.html" id="authBtn" class="btn-auth">Войти</a>
+        </div>
+    </header>
+
+    <!-- ПЛАШКА РЕЖИМА ВЫБОРА ТОЧКИ НА КАРТЕ -->
+    <div id="pickModeBanner" class="pick-banner hidden">
+        <span>📍 Нажмите на любое место на карте, чтобы поставить метку нового объекта</span>
+        <button id="cancelPickModeBtn" class="btn-cancel-pick">Отмена</button>
+    </div>
+
+    <!-- ФИЛЬТРЫ КАТЕГОРИЙ -->
+    <div class="filters">
+        <button class="filter-btn active" data-category="all">Все объекты</button>
+        <button class="filter-btn" data-category="batteries">🔋 Батарейки</button>
+        <button class="filter-btn" data-category="clothes">👕 Старая одежда</button>
+        <button class="filter-btn" data-category="recycle">♻️ Вторсырьё</button>
+        <button class="filter-btn" data-category="trails">🥾 Зелёные тропы</button>
+    </div>
+
+    <!-- КОНТЕЙНЕР КАРТЫ -->
+    <div id="map"></div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ ОБЪЕКТА -->
+    <div id="modal" class="modal hidden">
+        <div class="modal-content">
+            <span id="closeModalBtn" class="close">&times;</span>
+            <h3>Добавить экообъект</h3>
+            <p class="hint">Заполните информацию о выбранной точке на карте</p>
+            <form id="addObjectForm">
+                <input type="text" id="objName" placeholder="Название (например: Приём батареек во ВкусВилл)" required>
+                <select id="objCategory" required>
+                    <option value="batteries">🔋 Приём батареек</option>
+                    <option value="clothes">👕 Старая одежда</option>
+                    <option value="recycle">♻️ Вторсырьё</option>
+                    <option value="trails">🥾 Зелёная тропа</option>
+                </select>
+                <input type="text" id="objAddress" placeholder="Адрес или ориентир" required>
+                <input type="text" id="objLength" placeholder="Протяжённость (только для зелёных троп, например: 2.5 км)">
+                <textarea id="objDesc" rows="3" placeholder="Описание, график работы, условия приёма..." required></textarea>
+                <button type="submit" class="btn-submit">Сохранить объект</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ПОДВАЛ -->
+    <footer class="footer">
+        ЭкоКарта района Филёвский парк • Сделано с заботой о природе
+    </footer>
+
+    <!-- Библиотека Leaflet и ваши скрипты -->
+    <script>
+        var leafletJsUrl = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+        document.write('<script src="' + leafletJsUrl + '"><\/script>');
+    </script>
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

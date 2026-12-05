@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="account-page">
+    <header class="header">
+        <div class="logo">🌿 ЭкоКарта: Филёвский парк</div>
+        <div class="header-actions">
+            <a href="index.html" class="nav-link">На главную</a>
+            <a href="map.html" class="btn-auth"> Открыть карту</a>
+        </div>
+    </header>
+
+    <div class="account-container">
+        <div id="authSection" class="account-card">
+            <div class="auth-tabs">
+                <button id="tabLogin" class="auth-tab active">Вход</button>
+                <button id="tabRegister" class="auth-tab">Регистрация</button>
+            </div>
+
+            <div id="authError" class="auth-error hidden"></div>
+
+            <form id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Email" required>
+                <input type="password" id="loginPassword" placeholder="Пароль" required>
+                <button type="submit" class="btn-submit">Войти</button>
+                <div class="auth-link-row">
+                    <a href="#" id="forgotPasswordLink" class="auth-link">Забыли пароль?</a>
+                </div>
+            </form>
+
+            <form id="registerForm" class="hidden">
+                <input type="text" id="regName" placeholder="Ваше имя" required>
+                <input type="email" id="regEmail" placeholder="Email" required>
+                <input type="password" id="regPassword" placeholder="Пароль (от 4 символов)" minlength="4" required>
+                <button type="submit" class="btn-submit">Зарегистрироваться</button>
+            </form>
+
+            <form id="resetForm" class="hidden">
+                <p class="hint" style="margin-bottom: 5px;">Введите Email, указанный при регистрации, и задайте новый пароль:</p>
+                <input type="email" id="resetEmail" placeholder="Ваш Email" required>
+                <input type="password" id="resetNewPassword" placeholder="Новый пароль (от 4 символов)" minlength="4" required>
+                <button type="submit" class="btn-submit">Сохранить новый пароль</button>
+                <div style="text-align: center; margin-top: 10px;">
+                    <a href="#" id="backToLoginLink" style="color: #666; font-size: 0.9rem; text-decoration: none;">← Вернуться ко входу</a>
+                </div>
+            </form>
+        </div>
+
+        <div id="cabinetSection" class="account-card cabinet-wide hidden">
+            <div class="cabinet-header">
+                <h2 id="userGreeting">Привет!</h2>
+                <span id="roleBadge" class="role-badge">Пользователь</span>
+            </div>
+            <p id="userEmailDisplay" class="hint"></p>
+
+            <div id="adminPendingPanel" class="cabinet-section hidden" style="background: #fff8e1; border-color: #ffe082;">
+                <h4 style="color: #e65100;">📩 Новые заявки от пользователей на проверку</h4>
+                <div id="adminPendingList" class="scroll-list"></div>
+            </div>
+
+            <div id="adminAllPanel" class="cabinet-section hidden">
+                <h4>🛡️ Все опубликованные объекты на карте</h4>
+                <div id="adminObjectsList" class="scroll-list"></div>
+            </div>
+
+            <div class="cabinet-section">
+                <h4>❤️ Избранные пункты и тропы</h4>
+                <div id="favoritesList" class="scroll-list"></div>
+            </div>
+
+            <div id="userRequestsSection" class="cabinet-section">
+                <h4>📍 Мои заявки на добавление объектов</h4>
+                <div id="userObjectsList" class="scroll-list"></div>
+            </div>
+
+            <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script>
+        const STORAGE_KEY = 'filyEcoData';
+        const ADMIN_EMAIL = 'htmlsaborks210@gmail.com';
+        const categoryLabels = { batteries: '🔋 Батарейки', clothes: '👕 Старая одежда', recycle: '♻️ Вторсырьё', trails: '🥾 Зелёная тропа' };
+
+        function getUsers() {
+            let users = JSON.parse(localStorage.getItem('ecoUsers')) || [];
+            users = users.filter(function (u) { return u.email !== 'admin@eco.ru'; });
+            const adminUser = users.find(function (u) { return u.email.trim().toLowerCase() === ADMIN_EMAIL; });
+            if (!adminUser) {
+                users.push({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin' });
+            } else {
+                adminUser.role = 'admin';
+            }
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            return users;
+        }
+
+        function getObjects() { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialEcoObjects; }
+        function saveObjects(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+
+        let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+        if (currentUser && !currentUser.role) {
+    currentUser.role = (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
+    localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+}
+        const tabLogin = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const resetForm = document.getElementById('resetForm');
+        const authError = document.getElementById('authError');
+
+        function showError(msg) { authError.textContent = msg; authError.classList.remove('hidden'); }
+        function clearError() { authError.classList.add('hidden'); }
+
+        tabLogin.onclick = function () {
+            tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+            loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError();
+        };
+        tabRegister.onclick = function () {
+            tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+            registerForm.classList.remove('hidden'); loginForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError();
+        };
+        document.getElementById('forgotPasswordLink').onclick = function (e) {
+            e.preventDefault(); loginForm.classList.add('hidden'); registerForm.classList.add('hidden'); resetForm.classList.remove('hidden'); clearError();
+        };
+        document.getElementById('backToLoginLink').onclick = function (e) {
+            e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError();
+        };
+
+        loginForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+            const password = document.getElementById('loginPassword').value;
+            const found = getUsers().find(function (u) { return u.email.trim().toLowerCase() === email && u.password === password; });
+            if (!found) { showError('Неверный email или пароль.'); return; }
+            localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
+            currentUser = found;
+            renderCabinet();
+        });
+
+        registerForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const name = document.getElementById('regName').value.trim();
+            const email = document.getElementById('regEmail').value.trim().toLowerCase();
+            const password = document.getElementById('regPassword').value;
+            const users = getUsers();
+            if (users.some(function (u) { return u.email.trim().toLowerCase() === email; })) { showError('Пользователь с таким email уже зарегистрирован.'); return; }
+            const newUser = { name: name, email: email, password: password, role: (email === ADMIN_EMAIL) ? 'admin' : 'user' };
+            users.push(newUser);
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            localStorage.setItem('ecoCurrentUser', JSON.stringify(newUser));
+            currentUser = newUser;
+            renderCabinet();
+        });
+
+        resetForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const email = document.getElementById('resetEmail').value.trim().toLowerCase();
+            const newPassword = document.getElementById('resetNewPassword').value;
+            const users = getUsers();
+            const targetUser = users.find(function (u) { return u.email.trim().toLowerCase() === email; });
+            if (!targetUser) { showError('Аккаунт с таким Email не найден.'); return; }
+            targetUser.password = newPassword;
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            alert('Пароль успешно изменён! Теперь вы можете войти с новым паролем.');
+            resetForm.reset(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden');
+            document.getElementById('loginEmail').value = email; clearError();
+        });
+
+        document.getElementById('logoutBtn').onclick = function () {
+            localStorage.removeItem('ecoCurrentUser'); currentUser = null;
+            document.getElementById('cabinetSection').classList.add('hidden');
+            document.getElementById('authSection').classList.remove('hidden');
+            loginForm.reset(); registerForm.reset(); resetForm.reset();
+        };
+
+               window.removeFavorite = function (objId) {
+            const allFavs = JSON.parse(localStorage.getItem('ecoFavorites')) || {};
+            allFavs[currentUser.email] = (allFavs[currentUser.email] || []).filter(function (id) { return id !== objId; });
+            localStorage.setItem('ecoFavorites', JSON.stringify(allFavs));
+            renderCabinet();
+        };
+
+        window.approveObject = function (objId) {
+            saveObjects(getObjects().map(function (obj) { if (obj.id === objId) obj.status = 'Проверено'; return obj; }));
+            renderCabinet();
+        };
+
+        window.rejectObject = function (objId) {
+            if (!confirm('Отклонить эту заявку? Пользователь увидит статус «Отклонено» в своём профиле.')) return;
+            saveObjects(getObjects().map(function (obj) { if (obj.id === objId) obj.status = 'Отклонено'; return obj; }));
+            renderCabinet();
+        };
+
+        window.deleteObject = function (objId) {
+            if (!confirm('Удалить запись из списка?')) return;
+            saveObjects(getObjects().filter(function (obj) { return obj.id !== objId; }));
+            renderCabinet();
+        };
+
+        window.swipeDeleteObject = function (objId, btnElement) {
+            const card = btnElement.closest('.rejected-item');
+            if (card) {
+                card.classList.add('swiping-out');
+                setTimeout(function () {
+                    saveObjects(getObjects().filter(function (obj) { return obj.id !== objId; }));
+                    renderCabinet();
+                }, 340);
+            }
+        };
+
+        function renderCabinet() {
+            if (!currentUser) return;
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('cabinetSection').classList.remove('hidden');
+            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
+            document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
+
+            const isAdmin = currentUser.role === 'admin' || currentUser.email.trim().toLowerCase() === ADMIN_EMAIL;
+            const roleBadge = document.getElementById('roleBadge');
+            roleBadge.textContent = isAdmin ? '🛡️ Администратор' : '👤 Пользователь';
+            roleBadge.className = isAdmin ? 'role-badge role-admin' : 'role-badge role-user';
+            document.getElementById('adminPendingPanel').classList.toggle('hidden', !isAdmin);
+            document.getElementById('adminAllPanel').classList.toggle('hidden', !isAdmin);
+            document.getElementById('userRequestsSection').classList.toggle('hidden', isAdmin);
+
+            const objects = getObjects();
+            const allFavs = JSON.parse(localStorage.getItem('ecoFavorites')) || {};
+            const userFavIds = allFavs[currentUser.email] || [];
+            const favObjects = objects.filter(function (o) { return userFavIds.includes(o.id); });
+            const favContainer = document.getElementById('favoritesList');
+
+            favContainer.innerHTML = favObjects.length === 0
+                ? '<p class="hint">У вас пока нет избранных объектов.</p>'
+                : favObjects.map(function (obj) {
+                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div></div><button class="btn-delete" onclick="removeFavorite(' + obj.id + ')">Убрать</button></div>';
+                }).join('');
+
+            if (!isAdmin) {
+                const myObjects = objects.filter(function (o) { return o.authorEmail === currentUser.email; });
+                const myContainer = document.getElementById('userObjectsList');
+                myContainer.innerHTML = myObjects.length === 0
+                    ? '<p class="hint">Вы ещё не отправляли заявки.</p>'
+                    : myObjects.map(function (obj) {
+                        const catName = categoryLabels[obj.category] || obj.category;
+                        if (obj.status === 'Отклонено') {
+                            return '<div class="admin-item rejected-item"><div class="rejected-content"><div><b>' + obj.name + '</b> <span class="hint">(' + catName + ')</span><div class="hint">' + obj.address + '</div></div><span class="role-badge role-admin" style="border-radius:4px;"> Отклонено</span></div><button class="btn-swipe-delete" onclick="swipeDeleteObject(' + obj.id + ', this)" title="Убрать заявку">✕</button></div>';
+                        }
+                        const badge = obj.status === 'На проверке'
+                            ? '<span class="badge-pending">⏳ На проверке у админа</span>'
+                            : '<span class="badge-ok">✅ Одобрено и на карте</span>';
+                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + catName + ')</span><div class="hint">' + obj.address + '</div></div><div class="admin-item-btns">' + badge + '</div></div>';
+                    }).join('');
+            } else {
+                const pendingObjects = objects.filter(function (o) { return o.status === 'На проверке'; });
+                const pendingContainer = document.getElementById('adminPendingList');
+                pendingContainer.innerHTML = pendingObjects.length === 0
+                    ? '<p class="hint">Новых заявок от пользователей пока нет.</p>'
+                    : pendingObjects.map(function (obj) {
+                        const authorInfo = obj.authorName ? obj.authorName + ' (' + obj.authorEmail + ')' : 'Пользователь';
+                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">📝 ' + obj.description + '</div><div class="hint">👤 Отправил: <b>' + authorInfo + '</b></div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✓ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">✕ Отклонить</button></div></div>';
+                    }).join('');
+
+                const publishedObjects = objects.filter(function (o) { return o.status !== 'На проверке' && o.status !== 'Отклонено'; });
+                document.getElementById('adminObjectsList').innerHTML = publishedObjects.map(function (obj) {
+                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">' + obj.address + '</div></div><button class="btn-delete" onclick="deleteObject(' + obj.id + ')">🗑️ Удалить</button></div>';
+                }).join('');
+            }
+        }
+
+        getUsers();
+        if (currentUser) renderCabinet();
+    </script>
+</body>
+</html>
+
