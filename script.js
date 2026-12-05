@@ -67,22 +67,43 @@ updateHeaderUI();
 window.addEventListener('pageshow', updateHeaderUI);
 
 async function loadCloudObjects() {
+    const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
+    ecoObjects = baseList.slice();
     renderMarkers(currentFilter);
+
     try {
         let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
-        if (Array.isArray(dbObjects) && dbObjects.length > 0) {
-            ecoObjects = dbObjects;
+        if (Array.isArray(dbObjects)) {
+            if (dbObjects.length === 0 && baseList.length > 0) {
+                const payload = baseList.map(function (o) {
+                    return {
+                        name: o.name,
+                        category: o.category,
+                        address: o.address,
+                        length: o.length || null,
+                        lat: o.lat,
+                        lng: o.lng,
+                        status: o.status || 'Проверено',
+                        description: o.description || ''
+                    };
+                });
+                const inserted = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
+                if (Array.isArray(inserted) && inserted.length > 0) {
+                    ecoObjects = inserted;
+                }
+            } else if (dbObjects.length > 0) {
+                // Объединяем базовые точки из data.js с новыми точками из облака без дублей
+                const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
+                const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
+                ecoObjects = missingBase.concat(dbObjects);
+            }
             renderMarkers(currentFilter);
-        } else if (typeof initialEcoObjects !== 'undefined' && initialEcoObjects.length > 0) {
-            const payload = initialEcoObjects.map(function (o) {
-                return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
-            });
-            await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
         }
     } catch (e) {
         console.warn('Используются локальные точки:', e);
     }
 }
+
 
 window.toggleFavorite = async function (objId) {
     if (!currentUser) return;
@@ -178,6 +199,12 @@ const cancelPickModeBtn = document.getElementById('cancelPickModeBtn');
 const modal = document.getElementById('modal');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const addForm = document.getElementById('addObjectForm');
+const objLengthInput = document.getElementById('objLength');
+if (objCategorySelect && objLengthInput) {
+    objCategorySelect.addEventListener('change', function () {
+        objLengthInput.classList.toggle('hidden', objCategorySelect.value !== 'trails');
+    });
+}
 const mapContainer = document.getElementById('map');
 
 function enablePickMode() { isPickMode = true; pickModeBanner.classList.remove('hidden'); mapContainer.style.cursor = 'crosshair'; }
