@@ -7,10 +7,11 @@
     
     <!-- Шрифт Manrope и стили карты Leaflet (собраны безопасно, чтобы не обрезались ссылки) -->
     <script>
-        var fontUrl = 'https://' + 'fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
-        var leafletCssUrl = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
-        document.write('<link rel="stylesheet" href="' + fontUrl + '">');
-        document.write('<link rel="stylesheet" href="' + leafletCssUrl + '">');
+            <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="https://cloudflare.com">
+    <link rel="stylesheet" href="style.css">
     </script>
     
     <!-- Ваши стили -->
@@ -75,10 +76,7 @@
     </footer>
 
     <!-- Библиотека Leaflet и ваши скрипты -->
-    <script>
-        var leafletJsUrl = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
-        document.write('<script src="' + leafletJsUrl + '"><\/script>');
-    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script src="data.js"></script>
     <script src="script.js"></script>
 </body>
