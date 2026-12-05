@@ -92,7 +92,6 @@ async function loadCloudObjects() {
                     ecoObjects = inserted;
                 }
             } else if (dbObjects.length > 0) {
-                // Объединяем базовые точки из data.js с новыми точками из облака без дублей
                 const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
                 ecoObjects = missingBase.concat(dbObjects);
@@ -103,6 +102,7 @@ async function loadCloudObjects() {
         console.warn('Используются локальные точки:', e);
     }
 }
+
 
 
 window.toggleFavorite = async function (objId) {
@@ -198,7 +198,14 @@ const pickModeBanner = document.getElementById('pickModeBanner');
 const cancelPickModeBtn = document.getElementById('cancelPickModeBtn');
 const modal = document.getElementById('modal');
 const closeModalBtn = document.getElementById('closeModalBtn');
-const addForm = document.getElementById('addObjectForm');
+const objCategorySelect = document.getElementById('objCategory');
+const objLengthInput = document.getElementById('objLength');
+if (objCategorySelect && objLengthInput) {
+    objCategorySelect.addEventListener('change', function () {
+        objLengthInput.classList.toggle('hidden', objCategorySelect.value !== 'trails');
+    });
+}
+
 const objLengthInput = document.getElementById('objLength');
 if (objCategorySelect && objLengthInput) {
     objCategorySelect.addEventListener('change', function () {
