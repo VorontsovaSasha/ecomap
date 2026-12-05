@@ -100,29 +100,38 @@
             return cat;
         }
 
-                async function ensureCloudObjects() {
+                        async function ensureCloudObjects() {
             const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
             try {
-                let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
-                if (dbObjects.length === 0 && baseList.length > 0) {
-                    const payload = baseList.map(function (o) {
-                        return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
+                let dbObjects = await sbFetch('eco_objects?select=*&order=id.desc');
+                const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
+                const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
+
+                if (missingBase.length > 0) {
+                    const addPayload = missingBase.map(function (o) {
+                        return {
+                            name: o.name,
+                            category: o.category,
+                            address: o.address,
+                            length: o.length || null,
+                            lat: o.lat,
+                            lng: o.lng,
+                            status: o.status || 'Проверено',
+                            description: o.description || ''
+                        };
                     });
-                    dbObjects = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-                } else if (dbObjects.length > 0 && baseList.length > 0) {
-                    // Дозагружаем недостающие базовые объекты из data.js в облако, чтобы админ мог ими управлять
-                    const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
-                    const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
-                    if (missingBase.length > 0) {
-                        const addPayload = missingBase.map(function (o) {
-                            return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
-                        });
+                    try {
                         const added = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(addPayload) });
-                        dbObjects = dbObjects.concat(added);
+                        if (Array.isArray(added) && added.length > 0) {
+                            return dbObjects.concat(added);
+                        }
+                    } catch (insertErr) {
+                        console.warn('Не удалось записать базовые точки в облако:', insertErr);
                     }
                 }
-                return dbObjects;
+                return dbObjects.concat(missingBase);
             } catch (e) {
+                console.error('Ошибка загрузки из Supabase:', e);
                 return baseList;
             }
         }
