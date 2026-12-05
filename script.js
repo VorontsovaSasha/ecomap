@@ -16,10 +16,7 @@ async function sbFetch(path, options) {
     return text ? JSON.parse(text) : new Array();
 }
 
-const filyBounds = L.latLngBounds(
-    L.latLng(55.7000, 37.3800),
-    L.latLng(55.8100, 37.5800)
-);
+const filyBounds = L.latLngBounds(L.latLng(55.7000, 37.3800), L.latLng(55.8100, 37.5800));
 
 const map = L.map('map', {
     attributionControl: false,
@@ -32,10 +29,7 @@ const map = L.map('map', {
 });
 
 var tileHost = 'https://' + 'tile2.maps.' + '2gis' + '.com/tiles?x={x}&y={y}&z={z}';
-L.tileLayer(tileHost, {
-    maxZoom: 18
-}).addTo(map);
-
+L.tileLayer(tileHost, { maxZoom: 18 }).addTo(map);
 setTimeout(function () { map.invalidateSize(); }, 200);
 
 let markersLayer = L.layerGroup().addTo(map);
@@ -76,27 +70,17 @@ async function loadCloudObjects() {
     renderMarkers(currentFilter);
     try {
         let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
-        if (dbObjects.length === 0 && typeof initialEcoObjects !== 'undefined') {
-            const payload = initialEcoObjects.map(function (o) {
-                return {
-                    name: o.name,
-                    category: o.category,
-                    address: o.address,
-                    length: o.length || null,
-                    lat: o.lat,
-                    lng: o.lng,
-                    status: o.status || 'Проверено',
-                    description: o.description || ''
-                };
-            });
-            dbObjects = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-        }
-        if (dbObjects.length > 0) {
+        if (Array.isArray(dbObjects) && dbObjects.length > 0) {
             ecoObjects = dbObjects;
             renderMarkers(currentFilter);
+        } else if (typeof initialEcoObjects !== 'undefined' && initialEcoObjects.length > 0) {
+            const payload = initialEcoObjects.map(function (o) {
+                return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
+            });
+            await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
         }
     } catch (e) {
-        console.error(e);
+        console.warn('Используются локальные точки:', e);
     }
 }
 
@@ -111,22 +95,16 @@ window.toggleFavorite = async function (objId) {
     currentUser.favorites = userFavs;
     localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
     renderMarkers(currentFilter);
-
     try {
-        await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), {
-            method: 'PATCH',
-            body: JSON.stringify({ favorites: userFavs })
-        });
+        await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: userFavs }) });
     } catch (e) {}
 };
 
 window.deleteObjectFromMap = async function (objId) {
     if (!currentUser) return;
     const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
-    if (!isAdmin) return;
-    if (!confirm('Удалить этот объект с карты?')) return;
-
-    await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' });
+    if (!isAdmin || !confirm('Удалить этот объект с карты?')) return;
+    try { await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }); } catch (e) {}
     ecoObjects = ecoObjects.filter(function (obj) { return obj.id !== objId; });
     renderMarkers(currentFilter);
 };
@@ -134,32 +112,7 @@ window.deleteObjectFromMap = async function (objId) {
 function createCustomIcon(catInfo) {
     return L.divIcon({
         className: 'custom-map-pin',
-        html: '<div style="' +
-            'width: 36px;' +
-            'height: 36px;' +
-            'background-color:' + catInfo.color + ';' +
-            'border-radius: 50% 50% 50% 0;' +
-            'transform: rotate(-45deg);' +
-            'border: 2px solid #ffffff;' +
-            'box-shadow: 0 3px 8px rgba(0,0,0,0.35);' +
-            'display: flex;' +
-            'align-items: center;' +
-            'justify-content: center;' +
-            'margin-left: -18px;' +
-            'margin-top: -36px;' +
-            '">' +
-                '<div style="' +
-                'width: 24px;' +
-                'height: 24px;' +
-                'background: #ffffff;' +
-                'border-radius: 50%;' +
-                'transform: rotate(45deg);' +
-                'display: flex;' +
-                'align-items: center;' +
-                'justify-content: center;' +
-                'font-size: 14px;' +
-                '">' + catInfo.emoji + '</div>' +
-            '</div>',
+        html: '<div style="width:36px;height:36px;background-color:' + catInfo.color + ';border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #ffffff;box-shadow:0 3px 8px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;margin-left:-18px;margin-top:-36px;"><div style="width:24px;height:24px;background:#ffffff;border-radius:50%;transform:rotate(45deg);display:flex;align-items:center;justify-content:center;font-size:14px;">' + catInfo.emoji + '</div></div>',
         iconSize: L.point(0, 0),
         iconAnchor: L.point(0, 0),
         popupAnchor: L.point(0, -38)
@@ -173,10 +126,7 @@ function renderMarkers(categoryFilter) {
     const isAdmin = currentUser && (currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL);
 
     ecoObjects.forEach(function (obj) {
-        if (obj.status === 'На проверке' || obj.status === 'Отклонено') {
-            return;
-        }
-
+        if (obj.status === 'На проверке' || obj.status === 'Отклонено') return;
         if (currentFilter === 'all' || obj.category === currentFilter) {
             const info = (obj.category === 'batteries') ? categoryConfig.batteries :
                          (obj.category === 'clothes') ? categoryConfig.clothes :
@@ -185,47 +135,24 @@ function renderMarkers(categoryFilter) {
                          { name: 'Объект', emoji: '📍', color: '#2e7d32' };
 
             const marker = L.marker(L.latLng(obj.lat, obj.lng), { icon: createCustomIcon(info) });
-
             let actionButtonsHtml = '';
             if (currentUser) {
                 const isFav = userFavs.includes(obj.id);
-                const favText = isFav ? '❤️ В избранном' : '🤍 В избранное';
-                const favClass = isFav ? 'popup-action-btn fav-active' : 'popup-action-btn';
-                actionButtonsHtml += '<button onclick="toggleFavorite(' + obj.id + ')" class="' + favClass + '">' + favText + '</button>';
-
+                actionButtonsHtml += '<button onclick="toggleFavorite(' + obj.id + ')" class="' + (isFav ? 'popup-action-btn fav-active' : 'popup-action-btn') + '">' + (isFav ? '❤️ В избранном' : '🤍 В избранное') + '</button>';
                 if (isAdmin) {
                     actionButtonsHtml += '<button onclick="deleteObjectFromMap(' + obj.id + ')" class="popup-action-btn btn-del-mini">🗑️ Удалить</button>';
                 }
             }
 
-            const lengthHtml = obj.length
-                ? '<div class="popup-text"><b>Протяжённость:</b> ' + obj.length + '</div>'
-                : '';
+            const lengthHtml = obj.length ? '<div class="popup-text"><b>Протяжённость:</b> ' + obj.length + '</div>' : '';
+            const popupContent = '<div class="popup-title">' + obj.name + '</div><span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span><div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' + lengthHtml + '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div><div class="popup-text">' + (obj.description || '') + '</div>' + (actionButtonsHtml ? '<div class="popup-actions">' + actionButtonsHtml + '</div>' : '');
 
-            const popupContent =
-                '<div class="popup-title">' + obj.name + '</div>' +
-                '<span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span>' +
-                '<div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' +
-                lengthHtml +
-                '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div>' +
-                '<div class="popup-text">' + (obj.description || '') + '</div>' +
-                (actionButtonsHtml ? '<div class="popup-actions">' + actionButtonsHtml + '</div>' : '');
-
-            marker.bindPopup(popupContent, {
-                autoPan: false,
-                maxWidth: 320,
-                minWidth: 250
-            });
-
+            marker.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
             marker.on('click', function () {
                 const targetPoint = map.project(marker.getLatLng(), map.getZoom());
                 targetPoint.y -= 150;
-                map.panTo(map.unproject(targetPoint, map.getZoom()), {
-                    animate: true,
-                    duration: 0.35
-                });
+                map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
             });
-
             markersLayer.addLayer(marker);
         }
     });
@@ -253,44 +180,25 @@ const closeModalBtn = document.getElementById('closeModalBtn');
 const addForm = document.getElementById('addObjectForm');
 const mapContainer = document.getElementById('map');
 
-function enablePickMode() {
-    isPickMode = true;
-    pickModeBanner.classList.remove('hidden');
-    mapContainer.style.cursor = 'crosshair';
-}
-
+function enablePickMode() { isPickMode = true; pickModeBanner.classList.remove('hidden'); mapContainer.style.cursor = 'crosshair'; }
 function disablePickMode() {
     isPickMode = false;
     pickModeBanner.classList.add('hidden');
     mapContainer.style.cursor = '';
-    if (tempMarker) {
-        map.removeLayer(tempMarker);
-        tempMarker = null;
-    }
+    if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; }
 }
 
 startAddModeBtn.onclick = enablePickMode;
 cancelPickModeBtn.onclick = disablePickMode;
-
-closeModalBtn.onclick = function () {
-    modal.classList.add('hidden');
-    disablePickMode();
-};
+closeModalBtn.onclick = function () { modal.classList.add('hidden'); disablePickMode(); };
 
 map.on('click', function (e) {
     if (!isPickMode) return;
-
-    selectedCoords = {
-        lat: parseFloat(e.latlng.lat.toFixed(5)),
-        lng: parseFloat(e.latlng.lng.toFixed(5))
-    };
-
+    selectedCoords = { lat: parseFloat(e.latlng.lat.toFixed(5)), lng: parseFloat(e.latlng.lng.toFixed(5)) };
     if (tempMarker) map.removeLayer(tempMarker);
     tempMarker = L.marker(L.latLng(selectedCoords.lat, selectedCoords.lng)).addTo(map);
-
     modal.classList.remove('hidden');
 });
-
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
@@ -314,25 +222,14 @@ addForm.addEventListener('submit', async function (e) {
     };
 
     try {
-        const created = await sbFetch('eco_objects', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
-        if (created && created.length > 0) {
-            ecoObjects.push(created.at(0));
-        }
+        const created = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
+        if (created && created.length > 0) ecoObjects.push(created.at(0));
         renderMarkers(currentFilter);
         addForm.reset();
         modal.classList.add('hidden');
         disablePickMode();
-
-        if (isAdmin) {
-            alert('Объект успешно добавлен на карту!');
-        } else {
-            alert('Заявка отправлена администратору! Объект появится на карте после проверки.');
-        }
+        alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
     } catch (err) {
-        alert('Не удалось сохранить объект. Проверьте, что таблицы в Supabase созданы.');
+        alert('Не удалось сохранить объект: ' + err.message);
     }
 });
-
