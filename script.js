@@ -1,4 +1,4 @@
-const SUPABASE_URL = 'https://qcoqommtcutnncovztez.supabase.co';
+const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iIlWLW5C4sW_uzuu_byj-A_KrB3OkSm';
 const ADMIN_EMAIL = 'htmlsaborks210@gmail.com';
 
@@ -31,7 +31,7 @@ const map = L.map('map', {
     maxBoundsViscosity: 0.2
 });
 
-var tileHost = 'https://tile2.maps.2gis.com/tiles?x={x}&y={y}&z={z}';
+var tileHost = 'https://' + 'tile2.maps.' + '2gis' + '.com/tiles?x={x}&y={y}&z={z}';
 L.tileLayer(tileHost, {
     maxZoom: 18
 }).addTo(map);
@@ -39,7 +39,7 @@ L.tileLayer(tileHost, {
 setTimeout(function () { map.invalidateSize(); }, 200);
 
 let markersLayer = L.layerGroup().addTo(map);
-let ecoObjects = new Array();
+let ecoObjects = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
 let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
 let currentFilter = 'all';
 
@@ -73,6 +73,7 @@ updateHeaderUI();
 window.addEventListener('pageshow', updateHeaderUI);
 
 async function loadCloudObjects() {
+    renderMarkers(currentFilter);
     try {
         let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
         if (dbObjects.length === 0 && typeof initialEcoObjects !== 'undefined') {
@@ -90,11 +91,13 @@ async function loadCloudObjects() {
             });
             dbObjects = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
         }
-        ecoObjects = dbObjects;
+        if (dbObjects.length > 0) {
+            ecoObjects = dbObjects;
+            renderMarkers(currentFilter);
+        }
     } catch (e) {
-        ecoObjects = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects : new Array();
+        console.error(e);
     }
-    renderMarkers(currentFilter);
 }
 
 window.toggleFavorite = async function (objId) {
@@ -175,8 +178,13 @@ function renderMarkers(categoryFilter) {
         }
 
         if (currentFilter === 'all' || obj.category === currentFilter) {
-            const catInfo = categoryConfig[obj.category] || { name: 'Объект', emoji: '📍', color: '#2e7d32' };
-            const marker = L.marker(L.latLng(obj.lat, obj.lng), { icon: createCustomIcon(catInfo) });
+            const info = (obj.category === 'batteries') ? categoryConfig.batteries :
+                         (obj.category === 'clothes') ? categoryConfig.clothes :
+                         (obj.category === 'recycle') ? categoryConfig.recycle :
+                         (obj.category === 'trails') ? categoryConfig.trails :
+                         { name: 'Объект', emoji: '📍', color: '#2e7d32' };
+
+            const marker = L.marker(L.latLng(obj.lat, obj.lng), { icon: createCustomIcon(info) });
 
             let actionButtonsHtml = '';
             if (currentUser) {
@@ -196,7 +204,7 @@ function renderMarkers(categoryFilter) {
 
             const popupContent =
                 '<div class="popup-title">' + obj.name + '</div>' +
-                '<span class="popup-badge" style="background:' + catInfo.color + '">' + catInfo.name + '</span>' +
+                '<span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span>' +
                 '<div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' +
                 lengthHtml +
                 '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div>' +
