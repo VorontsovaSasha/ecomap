@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
-    <script>
-        var fontUrl = 'https://' + 'fonts.googleapis.' + 'com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
-        document.write('<link rel="stylesheet" href="' + fontUrl + '">');
-    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="account-page">
@@ -15,7 +14,7 @@
         <div class="logo">🌿 ЭкоКарта: Филёвский парк</div>
         <div class="header-actions">
             <a href="index.html" class="nav-link">На главную</a>
-            <a href="map.html" class="btn-auth">Открыть карту</a>
+            <a href="map.html" class="btn-auth"> Открыть карту</a>
         </div>
     </header>
 
@@ -88,46 +87,31 @@
 
     <script src="data.js"></script>
     <script>
-        const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
-        const SUPABASE_KEY = 'sb_publishable_iIlWLW5C4sW_uzuu_byj-A_KrB3OkSm';
+        const STORAGE_KEY = 'filyEcoData';
         const ADMIN_EMAIL = 'htmlsaborks210@gmail.com';
         const categoryLabels = { batteries: '🔋 Батарейки', clothes: '👕 Старая одежда', recycle: '♻️ Вторсырьё', trails: '🥾 Зелёная тропа' };
 
-        async function sbFetch(path, options) {
-            options = options || {};
-            const headers = Object.assign({
-                'apikey': SUPABASE_KEY,
-                'Authorization': 'Bearer ' + SUPABASE_KEY,
-                'Content-Type': 'application/json',
-                'Prefer': 'return=representation'
-            }, options.headers || {});
-            const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
-            if (!res.ok) throw new Error(await res.text());
-            const text = await res.text();
-            return text ? JSON.parse(text) : new Array();
+        function getUsers() {
+            let users = JSON.parse(localStorage.getItem('ecoUsers')) || [];
+            users = users.filter(function (u) { return u.email !== 'admin@eco.ru'; });
+            const adminUser = users.find(function (u) { return u.email.trim().toLowerCase() === ADMIN_EMAIL; });
+            if (!adminUser) {
+                users.push({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin' });
+            } else {
+                adminUser.role = 'admin';
+            }
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            return users;
         }
 
-        async function ensureCloudObjects() {
-            let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
-            if (dbObjects.length === 0 && typeof initialEcoObjects !== 'undefined') {
-                const payload = initialEcoObjects.map(function (o) {
-                    return {
-                        name: o.name,
-                        category: o.category,
-                        address: o.address,
-                        length: o.length || null,
-                        lat: o.lat,
-                        lng: o.lng,
-                        status: o.status || 'Проверено',
-                        description: o.description || ''
-                    };
-                });
-                dbObjects = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-            }
-            return dbObjects;
-        }
+        function getObjects() { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialEcoObjects; }
+        function saveObjects(list) { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
 
         let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+        if (currentUser && !currentUser.role) {
+    currentUser.role = (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
+    localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+}
         const tabLogin = document.getElementById('tabLogin');
         const tabRegister = document.getElementById('tabRegister');
         const loginForm = document.getElementById('loginForm');
@@ -153,120 +137,74 @@
             e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError();
         };
 
-        loginForm.addEventListener('submit', async function (e) {
+        loginForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            clearError();
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
-            try {
-                let users = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
-                if (users.length === 0 && email === ADMIN_EMAIL && password === 'admin123') {
-                    users = await sbFetch('eco_users', {
-                        method: 'POST',
-                        body: JSON.stringify({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: new Array() })
-                    });
-                }
-                const found = users.at(0);
-                if (!found || found.password !== password) {
-                    showError('Неверный email или пароль.');
-                    return;
-                }
-                if (found.email === ADMIN_EMAIL) found.role = 'admin';
-                localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
-                currentUser = found;
-                renderCabinet();
-            } catch (err) {
-                showError('Ошибка соединения: ' + err.message);
-            }
+            const found = getUsers().find(function (u) { return u.email.trim().toLowerCase() === email && u.password === password; });
+            if (!found) { showError('Неверный email или пароль.'); return; }
+            localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
+            currentUser = found;
+            renderCabinet();
         });
 
-        registerForm.addEventListener('submit', async function (e) {
+        registerForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            clearError();
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
             const password = document.getElementById('regPassword').value;
-            try {
-                const existing = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
-                if (existing.length > 0) {
-                    showError('Пользователь с таким email уже зарегистрирован.');
-                    return;
-                }
-                               const role = (email === ADMIN_EMAIL) ? 'admin' : 'user';
-                const created = await sbFetch('eco_users', {
-                    method: 'POST',
-                    body: JSON.stringify({ name: name, email: email, password: password, role: role, favorites: new Array() })
-                });
-                currentUser = created.at(0);
-                localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
-                renderCabinet();
-            } catch (err) {
-                showError('Не удалось зарегистрироваться: ' + err.message);
-            }
+            const users = getUsers();
+            if (users.some(function (u) { return u.email.trim().toLowerCase() === email; })) { showError('Пользователь с таким email уже зарегистрирован.'); return; }
+            const newUser = { name: name, email: email, password: password, role: (email === ADMIN_EMAIL) ? 'admin' : 'user' };
+            users.push(newUser);
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            localStorage.setItem('ecoCurrentUser', JSON.stringify(newUser));
+            currentUser = newUser;
+            renderCabinet();
         });
 
-        resetForm.addEventListener('submit', async function (e) {
+        resetForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            clearError();
             const email = document.getElementById('resetEmail').value.trim().toLowerCase();
             const newPassword = document.getElementById('resetNewPassword').value;
-            try {
-                const existing = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
-                if (existing.length === 0) {
-                    showError('Аккаунт с таким Email не найден.');
-                    return;
-                }
-                await sbFetch('eco_users?email=eq.' + encodeURIComponent(email), {
-                    method: 'PATCH',
-                    body: JSON.stringify({ password: newPassword })
-                });
-                alert('Пароль успешно изменён! Теперь вы можете войти с новым паролем.');
-                resetForm.reset(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden');
-                document.getElementById('loginEmail').value = email;
-            } catch (err) {
-                showError('Ошибка при смене пароля.');
-            }
+            const users = getUsers();
+            const targetUser = users.find(function (u) { return u.email.trim().toLowerCase() === email; });
+            if (!targetUser) { showError('Аккаунт с таким Email не найден.'); return; }
+            targetUser.password = newPassword;
+            localStorage.setItem('ecoUsers', JSON.stringify(users));
+            alert('Пароль успешно изменён! Теперь вы можете войти с новым паролем.');
+            resetForm.reset(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden');
+            document.getElementById('loginEmail').value = email; clearError();
         });
 
         document.getElementById('logoutBtn').onclick = function () {
-            localStorage.removeItem('ecoCurrentUser');
-            currentUser = null;
+            localStorage.removeItem('ecoCurrentUser'); currentUser = null;
             document.getElementById('cabinetSection').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
             loginForm.reset(); registerForm.reset(); resetForm.reset();
         };
 
-        window.removeFavorite = async function (objId) {
-            const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
-            await sbFetch('eco_users?id=eq.' + currentUser.id, {
-                method: 'PATCH',
-                body: JSON.stringify({ favorites: favs })
-            });
-            currentUser.favorites = favs;
-            localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+               window.removeFavorite = function (objId) {
+            const allFavs = JSON.parse(localStorage.getItem('ecoFavorites')) || {};
+            allFavs[currentUser.email] = (allFavs[currentUser.email] || []).filter(function (id) { return id !== objId; });
+            localStorage.setItem('ecoFavorites', JSON.stringify(allFavs));
             renderCabinet();
         };
 
-        window.approveObject = async function (objId) {
-            await sbFetch('eco_objects?id=eq.' + objId, {
-                method: 'PATCH',
-                body: JSON.stringify({ status: 'Проверено' })
-            });
+        window.approveObject = function (objId) {
+            saveObjects(getObjects().map(function (obj) { if (obj.id === objId) obj.status = 'Проверено'; return obj; }));
             renderCabinet();
         };
 
-        window.rejectObject = async function (objId) {
+        window.rejectObject = function (objId) {
             if (!confirm('Отклонить эту заявку? Пользователь увидит статус «Отклонено» в своём профиле.')) return;
-            await sbFetch('eco_objects?id=eq.' + objId, {
-                method: 'PATCH',
-                body: JSON.stringify({ status: 'Отклонено' })
-            });
+            saveObjects(getObjects().map(function (obj) { if (obj.id === objId) obj.status = 'Отклонено'; return obj; }));
             renderCabinet();
         };
 
-        window.deleteObject = async function (objId) {
-            if (!confirm('Удалить запись с карты?')) return;
-            await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' });
+        window.deleteObject = function (objId) {
+            if (!confirm('Удалить запись из списка?')) return;
+            saveObjects(getObjects().filter(function (obj) { return obj.id !== objId; }));
             renderCabinet();
         };
 
@@ -274,32 +212,15 @@
             const card = btnElement.closest('.rejected-item');
             if (card) {
                 card.classList.add('swiping-out');
-                setTimeout(async function () {
-                    await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' });
+                setTimeout(function () {
+                    saveObjects(getObjects().filter(function (obj) { return obj.id !== objId; }));
                     renderCabinet();
                 }, 340);
             }
         };
 
-        function getCatLabel(cat) {
-            if (cat === 'batteries') return '🔋 Батарейки';
-            if (cat === 'clothes') return '👕 Старая одежда';
-            if (cat === 'recycle') return '♻️ Вторсырьё';
-            if (cat === 'trails') return '🥾 Зелёная тропа';
-            return cat;
-        }
-
-        async function renderCabinet() {
+        function renderCabinet() {
             if (!currentUser) return;
-            try {
-                const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
-                if (freshUsers.length > 0) {
-                    currentUser = freshUsers.at(0);
-                    if (currentUser.email === ADMIN_EMAIL) currentUser.role = 'admin';
-                    localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
-                }
-            } catch (e) {}
-
             document.getElementById('authSection').classList.add('hidden');
             document.getElementById('cabinetSection').classList.remove('hidden');
             document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
@@ -313,26 +234,27 @@
             document.getElementById('adminAllPanel').classList.toggle('hidden', !isAdmin);
             document.getElementById('userRequestsSection').classList.toggle('hidden', isAdmin);
 
-            const objects = await ensureCloudObjects();
-            const userFavIds = currentUser.favorites || new Array();
+            const objects = getObjects();
+            const allFavs = JSON.parse(localStorage.getItem('ecoFavorites')) || {};
+            const userFavIds = allFavs[currentUser.email] || [];
             const favObjects = objects.filter(function (o) { return userFavIds.includes(o.id); });
             const favContainer = document.getElementById('favoritesList');
 
             favContainer.innerHTML = favObjects.length === 0
                 ? '<p class="hint">У вас пока нет избранных объектов.</p>'
                 : favObjects.map(function (obj) {
-                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div></div><button class="btn-delete" onclick="removeFavorite(' + obj.id + ')">Убрать</button></div>';
+                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div></div><button class="btn-delete" onclick="removeFavorite(' + obj.id + ')">Убрать</button></div>';
                 }).join('');
 
             if (!isAdmin) {
-                const myObjects = objects.filter(function (o) { return o.author_email === currentUser.email; });
+                const myObjects = objects.filter(function (o) { return o.authorEmail === currentUser.email; });
                 const myContainer = document.getElementById('userObjectsList');
                 myContainer.innerHTML = myObjects.length === 0
                     ? '<p class="hint">Вы ещё не отправляли заявки.</p>'
                     : myObjects.map(function (obj) {
-                        const catName = getCatLabel(obj.category);
+                        const catName = categoryLabels[obj.category] || obj.category;
                         if (obj.status === 'Отклонено') {
-                            return '<div class="admin-item rejected-item"><div class="rejected-content"><div><b>' + obj.name + '</b> <span class="hint">(' + catName + ')</span><div class="hint">' + obj.address + '</div></div><span class="role-badge role-admin" style="border-radius:4px;">Отклонено</span></div><button class="btn-swipe-delete" onclick="swipeDeleteObject(' + obj.id + ', this)" title="Убрать заявку">✕</button></div>';
+                            return '<div class="admin-item rejected-item"><div class="rejected-content"><div><b>' + obj.name + '</b> <span class="hint">(' + catName + ')</span><div class="hint">' + obj.address + '</div></div><span class="role-badge role-admin" style="border-radius:4px;"> Отклонено</span></div><button class="btn-swipe-delete" onclick="swipeDeleteObject(' + obj.id + ', this)" title="Убрать заявку">✕</button></div>';
                         }
                         const badge = obj.status === 'На проверке'
                             ? '<span class="badge-pending">⏳ На проверке у админа</span>'
@@ -345,16 +267,20 @@
                 pendingContainer.innerHTML = pendingObjects.length === 0
                     ? '<p class="hint">Новых заявок от пользователей пока нет.</p>'
                     : pendingObjects.map(function (obj) {
-                        const authorInfo = obj.author_name ? obj.author_name + ' (' + obj.author_email + ')' : 'Пользователь';
-                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">👤 От: ' + authorInfo + '</div><div class="hint">' + (obj.description || '') + '</div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✅ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">❌ Отклонить</button></div></div>';
+                        const authorInfo = obj.authorName ? obj.authorName + ' (' + obj.authorEmail + ')' : 'Пользователь';
+                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">📝 ' + obj.description + '</div><div class="hint">👤 Отправил: <b>' + authorInfo + '</b></div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✓ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">✕ Отклонить</button></div></div>';
                     }).join('');
 
-                const activeObjects = objects.filter(function (o) { return o.status !== 'На проверке' && o.status !== 'Отклонено'; });
-                const allContainer = document.getElementById('adminObjectsList');
-                allContainer.innerHTML = activeObjects.map(function (obj) {
-                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">' + obj.address + '</div></div><button class="btn-delete" onclick="deleteObject(' + obj.id + ')">🗑️ Удалить</button></div>';
+                const publishedObjects = objects.filter(function (o) { return o.status !== 'На проверке' && o.status !== 'Отклонено'; });
+                document.getElementById('adminObjectsList').innerHTML = publishedObjects.map(function (obj) {
+                    return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + (categoryLabels[obj.category] || obj.category) + ')</span><div class="hint">' + obj.address + '</div></div><button class="btn-delete" onclick="deleteObject(' + obj.id + ')">🗑️ Удалить</button></div>';
                 }).join('');
             }
         }
 
-if (currentUser) renderCabinet();
+        getUsers();
+        if (currentUser) renderCabinet();
+    </script>
+</body>
+</html>
+
