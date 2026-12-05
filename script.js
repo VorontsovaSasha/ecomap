@@ -76,21 +76,10 @@ async function loadCloudObjects() {
         if (Array.isArray(dbObjects)) {
             if (dbObjects.length === 0 && baseList.length > 0) {
                 const payload = baseList.map(function (o) {
-                    return {
-                        name: o.name,
-                        category: o.category,
-                        address: o.address,
-                        length: o.length || null,
-                        lat: o.lat,
-                        lng: o.lng,
-                        status: o.status || 'Проверено',
-                        description: o.description || ''
-                    };
+                    return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
                 });
                 const inserted = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-                if (Array.isArray(inserted) && inserted.length > 0) {
-                    ecoObjects = inserted;
-                }
+                if (Array.isArray(inserted) && inserted.length > 0) ecoObjects = inserted;
             } else if (dbObjects.length > 0) {
                 const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
@@ -102,8 +91,6 @@ async function loadCloudObjects() {
         console.warn('Используются локальные точки:', e);
     }
 }
-
-
 
 window.toggleFavorite = async function (objId) {
     if (!currentUser) return;
@@ -198,6 +185,9 @@ const pickModeBanner = document.getElementById('pickModeBanner');
 const cancelPickModeBtn = document.getElementById('cancelPickModeBtn');
 const modal = document.getElementById('modal');
 const closeModalBtn = document.getElementById('closeModalBtn');
+const addForm = document.getElementById('addObjectForm');
+const mapContainer = document.getElementById('map');
+
 const objCategorySelect = document.getElementById('objCategory');
 const objLengthInput = document.getElementById('objLength');
 if (objCategorySelect && objLengthInput) {
@@ -206,19 +196,11 @@ if (objCategorySelect && objLengthInput) {
     });
 }
 
-const objLengthInput = document.getElementById('objLength');
-if (objCategorySelect && objLengthInput) {
-    objCategorySelect.addEventListener('change', function () {
-        objLengthInput.classList.toggle('hidden', objCategorySelect.value !== 'trails');
-    });
-}
-const mapContainer = document.getElementById('map');
-
 function enablePickMode() { isPickMode = true; pickModeBanner.classList.remove('hidden'); mapContainer.style.cursor = 'crosshair'; }
 function disablePickMode() {
     isPickMode = false;
     pickModeBanner.classList.add('hidden');
-    mapContainer.style.cursor = '';
+        mapContainer.style.cursor = '';
     if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; }
 }
 
@@ -233,6 +215,7 @@ map.on('click', function (e) {
     tempMarker = L.marker(L.latLng(selectedCoords.lat, selectedCoords.lng)).addTo(map);
     modal.classList.remove('hidden');
 });
+
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
@@ -260,6 +243,7 @@ addForm.addEventListener('submit', async function (e) {
         if (created && created.length > 0) ecoObjects.push(created.at(0));
         renderMarkers(currentFilter);
         addForm.reset();
+        if (objLengthInput) objLengthInput.classList.add('hidden');
         modal.classList.add('hidden');
         disablePickMode();
         alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
@@ -267,3 +251,4 @@ addForm.addEventListener('submit', async function (e) {
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
+
