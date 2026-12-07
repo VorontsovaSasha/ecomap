@@ -22,7 +22,7 @@ const map = L.map('map', {
     attributionControl: false,
     center: L.latLng(55.7490, 37.4850),
     zoom: 13,
-    minZoom: 12,
+    minZoom: 13,
     maxZoom: 18,
     maxBounds: filyBounds,
     maxBoundsViscosity: 0.2
