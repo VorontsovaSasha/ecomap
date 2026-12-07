@@ -199,6 +199,7 @@ const cancelPickModeBtn = document.getElementById('cancelPickModeBtn');
 const modal = document.getElementById('modal');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const addForm = document.getElementById('addObjectForm');
+const objCategorySelect = document.getElementById('objCategory');
 const objLengthInput = document.getElementById('objLength');
 if (objCategorySelect && objLengthInput) {
     objCategorySelect.addEventListener('change', function () {
