@@ -175,7 +175,22 @@ function renderMarkers(categoryFilter) {
                 map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
             });
             markersLayer.addLayer(marker);
-        }
+                        const baseItem = (typeof initialEcoObjects !== 'undefined')
+                ? initialEcoObjects.find(function (b) { return b.name === obj.name; })
+                : null;
+            const routePath = obj.path || (baseItem && baseItem.path);
+
+            if (routePath && routePath.length > 1) {
+                const polyline = L.polyline(routePath, {
+                    color: '#2e7d32',
+                    weight: 5,
+                    opacity: 0.85,
+                    dashArray: '10, 8',
+                    lineCap: 'round'
+                });
+                polyline.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
+                markersLayer.addLayer(polyline);
+            }
     });
 }
 
