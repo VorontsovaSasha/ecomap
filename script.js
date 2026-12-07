@@ -76,23 +76,11 @@ async function loadCloudObjects() {
         if (Array.isArray(dbObjects)) {
             if (dbObjects.length === 0 && baseList.length > 0) {
                 const payload = baseList.map(function (o) {
-                    return {
-                        name: o.name,
-                        category: o.category,
-                        address: o.address,
-                        length: o.length || null,
-                        lat: o.lat,
-                        lng: o.lng,
-                        status: o.status || 'Проверено',
-                        description: o.description || ''
-                    };
+                    return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
                 });
                 const inserted = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-                if (Array.isArray(inserted) && inserted.length > 0) {
-                    ecoObjects = inserted;
-                }
+                if (Array.isArray(inserted) && inserted.length > 0) ecoObjects = inserted;
             } else if (dbObjects.length > 0) {
-                // Объединяем базовые точки из data.js с новыми точками из облака без дублей
                 const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
                 ecoObjects = missingBase.concat(dbObjects);
@@ -103,7 +91,6 @@ async function loadCloudObjects() {
         console.warn('Используются локальные точки:', e);
     }
 }
-
 
 window.toggleFavorite = async function (objId) {
     if (!currentUser) return;
@@ -175,21 +162,7 @@ function renderMarkers(categoryFilter) {
                 map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
             });
             markersLayer.addLayer(marker);
-                        const baseItem = (typeof initialEcoObjects !== 'undefined')
-                ? initialEcoObjects.find(function (b) { return b.name === obj.name; })
-                : null;
-            const routePath = obj.path || (baseItem && baseItem.path);
-
-            if (routePath && routePath.length > 1) {
-                const polyline = L.polyline(routePath, {
-                    color: '#2e7d32',
-                    weight: 5,
-                    opacity: 0.85,
-                    dashArray: '10, 8',
-                    lineCap: 'round'
-                });
-                polyline.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
-                markersLayer.addLayer(polyline);
+        }
     });
 }
 
@@ -241,6 +214,7 @@ map.on('click', function (e) {
     tempMarker = L.marker(L.latLng(selectedCoords.lat, selectedCoords.lng)).addTo(map);
     modal.classList.remove('hidden');
 });
+
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
@@ -268,6 +242,7 @@ addForm.addEventListener('submit', async function (e) {
         if (created && created.length > 0) ecoObjects.push(created.at(0));
         renderMarkers(currentFilter);
         addForm.reset();
+        if (objLengthInput) objLengthInput.classList.add('hidden');
         modal.classList.add('hidden');
         disablePickMode();
         alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
