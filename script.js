@@ -175,14 +175,13 @@ function renderMarkers(categoryFilter) {
                 map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
             });
             markersLayer.addLayer(marker);
-            // Рисуем линию маршрута, если это зелёная тропа с координатами пути
-            const baseTrail = (typeof initialEcoObjects !== 'undefined')
+                        const baseItem = (typeof initialEcoObjects !== 'undefined')
                 ? initialEcoObjects.find(function (b) { return b.name === obj.name; })
                 : null;
-            const trailCoords = obj.path || (baseTrail && baseTrail.path);
+            const routePath = obj.path || (baseItem && baseItem.path);
 
-            if (trailCoords && trailCoords.length > 1) {
-                const polyline = L.polyline(trailCoords, {
+            if (routePath && routePath.length > 1) {
+                const polyline = L.polyline(routePath, {
                     color: '#2e7d32',
                     weight: 5,
                     opacity: 0.85,
@@ -192,8 +191,6 @@ function renderMarkers(categoryFilter) {
                 polyline.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
                 markersLayer.addLayer(polyline);
             }
-
-        }
     });
 }
 
