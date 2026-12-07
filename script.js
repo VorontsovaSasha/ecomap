@@ -140,15 +140,26 @@ function createCustomIcon(catInfo) {
     });
 }
 
+let currentSearchQuery = '';
+
 function renderMarkers(categoryFilter) {
     currentFilter = categoryFilter || 'all';
     markersLayer.clearLayers();
     const userFavs = (currentUser && currentUser.favorites) ? currentUser.favorites : new Array();
     const isAdmin = currentUser && (currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL);
+    const query = currentSearchQuery.trim().toLowerCase();
+    const visibleMarkers = new Array();
 
     ecoObjects.forEach(function (obj) {
         if (obj.status === 'На проверке' || obj.status === 'Отклонено') return;
-        if (currentFilter === 'all' || obj.category === currentFilter) {
+
+        const matchesCategory = (currentFilter === 'all' || obj.category === currentFilter);
+        const matchesSearch = !query ||
+            (obj.name && obj.name.toLowerCase().includes(query)) ||
+            (obj.address && obj.address.toLowerCase().includes(query)) ||
+            (obj.description && obj.description.toLowerCase().includes(query));
+
+        if (matchesCategory && matchesSearch) {
             const info = (obj.category === 'batteries') ? categoryConfig.batteries :
                          (obj.category === 'clothes') ? categoryConfig.clothes :
                          (obj.category === 'recycle') ? categoryConfig.recycle :
@@ -175,9 +186,16 @@ function renderMarkers(categoryFilter) {
                 map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
             });
             markersLayer.addLayer(marker);
+            visibleMarkers.push(marker);
         }
     });
+
+    if (query && visibleMarkers.length === 1) {
+        const singleMarker = visibleMarkers.at(0);
+        map.setView(singleMarker.getLatLng(), 15, { animate: true });
+    }
 }
+
 
 loadCloudObjects();
 
@@ -189,6 +207,27 @@ filterButtons.forEach(function (btn) {
         renderMarkers(btn.getAttribute('data-category'));
     });
 });
+const mapSearchInput = document.getElementById('mapSearchInput');
+const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+if (mapSearchInput) {
+    mapSearchInput.addEventListener('input', function () {
+        currentSearchQuery = mapSearchInput.value;
+        if (clearSearchBtn) {
+            clearSearchBtn.classList.toggle('hidden', currentSearchQuery.length === 0);
+        }
+        renderMarkers(currentFilter);
+    });
+}
+
+if (clearSearchBtn) {
+    clearSearchBtn.addEventListener('click', function () {
+        mapSearchInput.value = '';
+        currentSearchQuery = '';
+        clearSearchBtn.classList.add('hidden');
+        renderMarkers(currentFilter);
+    });
+}
 
 let isPickMode = false;
 let selectedCoords = null;
