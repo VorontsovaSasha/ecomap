@@ -1041,47 +1041,4 @@ textarea:focus {
     from { opacity: 0; transform: translateY(-100%); }
     to { opacity: 1; transform: translateY(0); }
 }
-/* Строка поиска на карте */
-.search-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    max-width: 540px;
-    margin: 12px auto 4px;
-    padding: 0 16px;
-}
-
-.search-bar input {
-    width: 100%;
-    padding: 10px 38px 10px 16px;
-    border: 1.5px solid #c8e6c9;
-    border-radius: 24px;
-    font-family: inherit;
-    font-size: 0.95rem;
-    outline: none;
-    background: #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-    transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.search-bar input:focus {
-    border-color: #2e7d32;
-    box-shadow: 0 3px 10px rgba(46, 125, 50, 0.15);
-}
-
-.clear-search-btn {
-    position: absolute;
-    right: 26px;
-    background: none;
-    border: none;
-    color: #888;
-    font-size: 1rem;
-    cursor: pointer;
-    padding: 4px 6px;
-}
-
-.clear-search-btn:hover {
-    color: #222;
-}
 
