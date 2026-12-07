@@ -190,7 +190,6 @@ function renderMarkers(categoryFilter) {
                 });
                 polyline.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
                 markersLayer.addLayer(polyline);
-            }
     });
 }
 
