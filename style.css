@@ -425,7 +425,8 @@ body:has(#map) {
 
 .filters {
     background: #f8fbf9;
-    padding: 10px 32px;
+    padding: 14px 32px;
+    min-height: 62px;
     display: flex;
     align-items: center;
     gap: 8px;
