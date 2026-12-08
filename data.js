@@ -155,7 +155,7 @@ const initialEcoObjects = [
         description: "Контейнерная площадка для раздельного сбора стекла, бумаги, картона и пластиковой тары."
     },
 
-    // --- ЗЕЛЁНЫЕ ТРОПЫ ---
+    // --- ЗЕЛЁНЫЕ МАРШРУТЫ ---
     {
         id: 9,
         name: "Маршрут «Главный вход — Филёвская набережная»",
@@ -176,7 +176,7 @@ const initialEcoObjects = [
     },
     {
         id: 10,
-        name: "Экотропа «К Нарышкинскому пруду и дубравам»",
+        name: "Маршрут «Нарышкинский пруд и усадьба Нарышкиных»",
         category: "trails",
         address: "Старт: Вход в парк у ул. Большая Филёвская, 32",
         lat: 55.738769,
@@ -201,7 +201,7 @@ const initialEcoObjects = [
     },
     {
         id: 11,
-        name: "Аллея «Ворошиловский (Солдатёнковский) парк»",
+        name: "Маршрут «Ворошиловский (Солдатёнковский) парк»",
         category: "trails",
         address: "Старт: Ворошиловский парк, 27 (вход со стороны м. «Пионерская»)",
         lat: 55.74250,
@@ -238,7 +238,7 @@ const initialEcoObjects = [
     },
     {
         id: 20,
-        name: "Прогулка «Набережная Филёвской поймы»",
+        name: "Маршрут «Набережная Филёвской поймы»",
         category: "trails",
         address: "Старт: Филёвский бульвар, 1",
         lat: 55.75700,
@@ -273,7 +273,7 @@ const initialEcoObjects = [
 
 // Версия данных — обязательно обновите при замене координат
 (function ensureDataVersion() {
-    const DATA_VERSION = 'v16_curved_paths'; // новая версия
+    const DATA_VERSION = 'v17_renamed_trails'; // версия обновлена
     if (localStorage.getItem('filyEcoVersion') !== DATA_VERSION) {
         localStorage.removeItem('filyEcoData');
         localStorage.setItem('filyEcoData', JSON.stringify(initialEcoObjects));
