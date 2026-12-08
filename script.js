@@ -91,7 +91,7 @@ function showTrailPath(obj) {
     });
     activeTrailLayer = L.layerGroup([halo, line]).addTo(map);
     activeTrailId = obj.id;
-    map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 15 });
+    //map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 15 });
 }
 
 window.toggleTrailPath = function (objId) {
@@ -230,7 +230,7 @@ function renderMarkers(categoryFilter) {
             const lengthHtml = obj.length ? '<div class="popup-text"><b>Протяжённость:</b> ' + obj.length + '</div>' : '';
             const popupContent = '<div class="popup-title">' + obj.name + '</div><span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span><div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' + lengthHtml + '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div><div class="popup-text">' + (obj.description || '') + '</div>' + (actionButtonsHtml ? '<div class="popup-actions">' + actionButtonsHtml + '</div>' : '');
 
-            marker.bindPopup(popupContent, { autoPan: false, maxWidth: 280, minWidth: 240, autoClose: true, closeOnClick: true });
+            marker.bindPopup(popupContent, { autoPan: true, autoPanPadding: [30, 30], maxWidth: 280, minWidth: 240, autoClose: true, closeOnClick: true });
 
             marker.on('click', function () {
                 // Для тропы — рисуем/скрываем зелёную линию и подстраиваем вид
