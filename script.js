@@ -340,3 +340,42 @@ addForm.addEventListener('submit', async function (e) {
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
+/* =========================================
+   ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Для админа)
+   ========================================= */
+const drawnItems = new L.FeatureGroup();
+map.addLayer(drawnItems);
+
+const drawControl = new L.Control.Draw({
+    draw: {
+        polyline: {
+            shapeOptions: { color: '#2e7d32', weight: 4 }
+        },
+        polygon: false,
+        circle: false,
+        rectangle: false,
+        marker: false,
+        circlemarker: false
+    },
+    edit: { featureGroup: drawnItems }
+});
+map.addControl(drawControl);
+
+// Когда вы нарисуете линию и завершите её (двойной клик), сработает этот код:
+map.on(L.Draw.Event.CREATED, function (e) {
+    const layer = e.layer;
+    drawnItems.addLayer(layer);
+    
+    // Получаем координаты
+    const latlngs = layer.getLatLngs();
+    // Формируем массив в нужном формате [lat, lng]
+    const coordsArray = latlngs.map(function(pt) { 
+        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
+    });
+    
+    // Выводим готовый код в консоль браузера (F12 -> Console)
+    console.log("СКОПИРУЙТЕ ЭТО В data.js (в поле path):");
+    console.log(JSON.stringify(coordsArray));
+    
+    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12, чтобы открыть её).");
+});
