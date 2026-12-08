@@ -5,13 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Карта — ЭкоКарта: Филёвский парк</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
-    <!-- Шрифт Manrope и стили карты Leaflet (собраны безопасно, чтобы не обрезались ссылки) -->
+    <!-- Шрифт Manrope и стили карты Leaflet -->
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
     <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-
     
+    <!-- Стили Leaflet -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+    
+    <!-- СТИЛИ ДЛЯ РИСОВАНИЯ (Leaflet.draw) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"/>
+
     <!-- Ваши стили -->
     <link rel="stylesheet" href="style.css">
 </head>
@@ -73,8 +77,13 @@
         ЭкоКарта района Филёвский парк • Сделано с заботой о природе
     </footer>
 
-    <!-- Библиотека Leaflet и ваши скрипты -->
+    <!-- Библиотеки -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    
+    <!-- БИБЛИОТЕКА ДЛЯ РИСОВАНИЯ ЛИНИЙ (должна быть ПОСЛЕ Leaflet, но ДО script.js) -->
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+
+    <!-- Ваши скрипты -->
     <script src="data.js"></script>
     <script src="script.js"></script>
 </body>
