@@ -1092,6 +1092,57 @@ textarea:focus {
         box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45);
     }
 }
+/* =========================================
+   НАСТРОЙКА ПОПАПОВ НА КАРТЕ (чтобы не закрывали всё)
+   ========================================= */
 
+/* Ограничиваем максимальную высоту попапа и включаем скролл */
+.leaflet-popup-content {
+    max-height: 260px !important;
+    overflow-y: auto !important;
+    margin: 12px 14px !important;
+    padding-right: 5px; /* Место под ползунок скролла */
+}
+
+/* Делаем скроллбар аккуратным */
+.leaflet-popup-content::-webkit-scrollbar {
+    width: 6px;
+}
+.leaflet-popup-content::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+.leaflet-popup-content::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+.leaflet-popup-content::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Немного уменьшаем общий размер попапа */
+.leaflet-popup-content-wrapper {
+    border-radius: 12px;
+    padding: 0;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+}
+
+/* Делаем текст чуть компактнее */
+.popup-title {
+    font-size: 1.1rem;
+    margin-bottom: 5px;
+    line-height: 1.3;
+}
+.popup-text {
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    line-height: 1.4;
+}
+.popup-badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    margin-bottom: 8px;
+    display: inline-block;
+}
 
 
