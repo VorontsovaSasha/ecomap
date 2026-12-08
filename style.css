@@ -395,33 +395,41 @@ body:has(#map) {
     overflow: hidden;
 }
 
+/* Плашка режима выбора точки */
 .pick-banner {
-    background: rgba(255, 251, 235, 0.96);
-    backdrop-filter: blur(8px);
-    color: #b45309;
-    padding: 10px 24px;
+    position: absolute; /* Отрываем от потока, чтобы не сдвигать фильтры */
+    top: 130px; /* Размещаем поверх карты, прямо под фильтрами */
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000; /* Чтобы была поверх карты Leaflet */
+    background: #fff3cd; /* Желтый цвет */
+    color: #856404;
+    padding: 10px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #fcd34d;
-    font-size: 0.92rem;
-    font-weight: 600;
-    z-index: 20;
+    gap: 15px;
+    font-size: 0.95rem;
+    border: 1px solid #ffeeba;
+    white-space: nowrap;
 }
 
+/* Кнопка «Отмена» внутри плашки */
 .btn-cancel-pick {
-    background: #dc2626;
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #ccc;
+    padding: 5px 10px;
+    border-radius: 6px;
     cursor: pointer;
-    font-weight: 700;
-    transition: background 0.2s ease;
+    font-weight: 600;
+    color: #333;
+    transition: all 0.2s;
 }
 
 .btn-cancel-pick:hover {
-    background: #b91c1c;
+    background: #f8f9fa;
+    border-color: #999;
 }
 
 .filters {
@@ -953,11 +961,20 @@ textarea:focus {
     }
 
     .filters {
-        padding: 10px 16px;
-        overflow-x: auto;
-        flex-wrap: nowrap;
-    }
+    display: flex;
+    gap: 8px;
+    padding: 10px 15px;
+    overflow-x: auto; /* Позволяет скроллить фильтры на узких экранах */
+    white-space: nowrap; /* Кнопки не будут переноситься на новую строку */
+    background: #f8f9fa; /* или ваш цвет фона */
+    position: relative;
+    z-index: 500; /* Чтобы фильтры были поверх карты */
+}
 
+/* Скрываем ползунок скролла для красоты (опционально) */
+.filters::-webkit-scrollbar {
+    display: none;
+}
     .filter-btn {
         white-space: nowrap;
     }
