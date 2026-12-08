@@ -44,6 +44,66 @@ const categoryConfig = {
     trails: { name: 'Зелёная тропа', emoji: '🥾', color: '#2e7d32' }
 };
 
+/* ====== ГЕОМЕТРИЯ ЭКОТРОП ======
+   Ключ — название тропы (совпадает с name в data.js / Supabase).
+   Значение — массив [lat, lng]. Так линии работают и для объектов,
+   загруженных из облака (там нет колонки path). */
+const trailPaths = {};
+if (typeof initialEcoObjects !== 'undefined') {
+    initialEcoObjects.forEach(function (o) {
+        if (o.category === 'trails' && Array.isArray(o.path) && o.path.length > 1) {
+            trailPaths[o.name] = o.path;
+        }
+    });
+}
+
+let activeTrailLayer = null;
+let activeTrailId = null;
+
+function hideTrailPath() {
+    if (activeTrailLayer) {
+        map.removeLayer(activeTrailLayer);
+        activeTrailLayer = null;
+    }
+    activeTrailId = null;
+}
+
+function showTrailPath(obj) {
+    const coords = trailPaths[obj.name];
+    if (!coords) return;
+    hideTrailPath();
+    // Белая «подложка», чтобы линия читалась на любом фоне
+    const halo = L.polyline(coords, {
+        color: '#ffffff',
+        weight: 7,
+        opacity: 0.65,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false
+    });
+    // Сама тонкая зелёная линия тропы
+    const line = L.polyline(coords, {
+        color: '#2e7d32',
+        weight: 3.5,
+        opacity: 0.95,
+        lineJoin: 'round',
+        lineCap: 'round'
+    });
+    activeTrailLayer = L.layerGroup([halo, line]).addTo(map);
+    activeTrailId = obj.id;
+    map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 15 });
+}
+
+window.toggleTrailPath = function (objId) {
+    const obj = ecoObjects.find(function (o) { return o.id === objId; });
+    if (!obj) return;
+    if (activeTrailId === objId) {
+        hideTrailPath();
+    } else {
+        showTrailPath(obj);
+    }
+};
+
 const authBtn = document.getElementById('authBtn');
 const startAddModeBtn = document.getElementById('startAddModeBtn');
 const guestHintBtn = document.getElementById('guestHintBtn');
@@ -76,7 +136,16 @@ async function loadCloudObjects() {
         if (Array.isArray(dbObjects)) {
             if (dbObjects.length === 0 && baseList.length > 0) {
                 const payload = baseList.map(function (o) {
-                    return { name: o.name, category: o.category, address: o.address, length: o.length || null, lat: o.lat, lng: o.lng, status: o.status || 'Проверено', description: o.description || '' };
+                    return {
+                        name: o.name,
+                        category: o.category,
+                        address: o.address,
+                        length: o.length || null,
+                        lat: o.lat,
+                        lng: o.lng,
+                        status: o.status || 'Проверено',
+                        description: o.description || ''
+                    };
                 });
                 const inserted = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
                 if (Array.isArray(inserted) && inserted.length > 0) ecoObjects = inserted;
@@ -113,6 +182,7 @@ window.deleteObjectFromMap = async function (objId) {
     const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
     if (!isAdmin || !confirm('Удалить этот объект с карты?')) return;
     try { await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }); } catch (e) {}
+    if (activeTrailId === objId) hideTrailPath();
     ecoObjects = ecoObjects.filter(function (obj) { return obj.id !== objId; });
     renderMarkers(currentFilter);
 };
@@ -143,20 +213,35 @@ function renderMarkers(categoryFilter) {
                          { name: 'Объект', emoji: '📍', color: '#2e7d32' };
 
             const marker = L.marker(L.latLng(obj.lat, obj.lng), { icon: createCustomIcon(info) });
+
             let actionButtonsHtml = '';
             if (currentUser) {
                 const isFav = userFavs.includes(obj.id);
                 actionButtonsHtml += '<button onclick="toggleFavorite(' + obj.id + ')" class="' + (isFav ? 'popup-action-btn fav-active' : 'popup-action-btn') + '">' + (isFav ? '❤️ В избранном' : '🤍 В избранное') + '</button>';
-                if (isAdmin) {
-                    actionButtonsHtml += '<button onclick="deleteObjectFromMap(' + obj.id + ')" class="popup-action-btn btn-del-mini">🗑️ Удалить</button>';
-                }
+            }
+            // Кнопка показа маршрута — доступна всем, даже гостям
+            if (obj.category === 'trails' && trailPaths[obj.name]) {
+                actionButtonsHtml += '<button onclick="toggleTrailPath(' + obj.id + ')" class="popup-action-btn">🥾 Показать/скрыть маршрут</button>';
+            }
+            if (currentUser && isAdmin) {
+                actionButtonsHtml += '<button onclick="deleteObjectFromMap(' + obj.id + ')" class="popup-action-btn btn-del-mini">🗑️ Удалить</button>';
             }
 
             const lengthHtml = obj.length ? '<div class="popup-text"><b>Протяжённость:</b> ' + obj.length + '</div>' : '';
             const popupContent = '<div class="popup-title">' + obj.name + '</div><span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span><div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' + lengthHtml + '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div><div class="popup-text">' + (obj.description || '') + '</div>' + (actionButtonsHtml ? '<div class="popup-actions">' + actionButtonsHtml + '</div>' : '');
 
             marker.bindPopup(popupContent, { autoPan: false, maxWidth: 320, minWidth: 250 });
+
             marker.on('click', function () {
+                // Для тропы — рисуем/скрываем зелёную линию и подстраиваем вид
+                if (obj.category === 'trails' && trailPaths[obj.name]) {
+                    if (activeTrailId === obj.id) {
+                        hideTrailPath();
+                    } else {
+                        showTrailPath(obj);
+                    }
+                    return;
+                }
                 const targetPoint = map.project(marker.getLatLng(), map.getZoom());
                 targetPoint.y -= 150;
                 map.panTo(map.unproject(targetPoint, map.getZoom()), { animate: true, duration: 0.35 });
@@ -173,6 +258,7 @@ filterButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
         filterButtons.forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
+        hideTrailPath();
         renderMarkers(btn.getAttribute('data-category'));
     });
 });
@@ -208,7 +294,11 @@ cancelPickModeBtn.onclick = disablePickMode;
 closeModalBtn.onclick = function () { modal.classList.add('hidden'); disablePickMode(); };
 
 map.on('click', function (e) {
-    if (!isPickMode) return;
+    if (!isPickMode) {
+        // Клик по пустой карте скрывает активную линию тропы
+        if (activeTrailLayer) hideTrailPath();
+        return;
+    }
     selectedCoords = { lat: parseFloat(e.latlng.lat.toFixed(5)), lng: parseFloat(e.latlng.lng.toFixed(5)) };
     if (tempMarker) map.removeLayer(tempMarker);
     tempMarker = L.marker(L.latLng(selectedCoords.lat, selectedCoords.lng)).addTo(map);
