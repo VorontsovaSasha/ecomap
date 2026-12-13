@@ -378,7 +378,8 @@ addForm.addEventListener('submit', async function (e) {
 /* =========================================
    ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Geoman)
    ========================================= */
-// 1. Оставляем на панели только обычную линию и редактирование
+
+// 1. Добавляем на карту только обычную линию и редактирование
 map.pm.addControls({
     position: 'topleft',
     drawMarker: false,
@@ -387,7 +388,7 @@ map.pm.addControls({
     drawRectangle: false,
     drawCircleMarker: false,
     drawText: false,
-    drawPolyline: true, // Обычная линия по точкам
+    drawPolyline: true,
     editMode: true,
     dragMode: false,
     cutPolygon: false,
@@ -416,23 +417,32 @@ let isFreehandMode = false;
 
 freehandBtn.onclick = function() {
     // Всегда сначала отключаем любые активные режимы рисования
-    map.pm.disableDraw();
-    
+    try {
+        map.pm.disableDraw();
+    } catch (e) {}
+
     isFreehandMode = !isFreehandMode;
     if (isFreehandMode) {
         freehandBtn.style.background = '#2e7d32';
         freehandBtn.style.color = 'white';
-        
-        // Пытаемся включить режим и ловим ошибку
+
         try {
-            map.pm.enableDraw('Freehand', { 
-                freehandOptions: { fill: false }, // false = линия, true = полигон
-                pathOptions: { color: '#2e7d32', weight: 3.5 } // сразу задаем цвет
+            // ПРИНУДИТЕЛЬНАЯ ИНИЦИАЛИЗАЦИЯ: если объект map.pm не существует, создаем его
+            if (!map.pm) {
+                console.log("Инициализируем Geoman вручную...");
+                L.PM.addMap(map);
+            }
+
+            // Включаем режим рисования линии от руки
+            map.pm.enableDraw('Freehand', {
+                freehandOptions: { fill: false }, // false = линия
+                pathOptions: { color: '#2e7d32', weight: 3.5 }
             });
             console.log('Режим Freehand включен');
+
         } catch (err) {
             console.error('Ошибка включения Freehand:', err);
-            alert('Не удалось включить рисование. Проверьте консоль (F12).');
+            alert('Не удалось включить рисование. Ошибка: ' + err.message);
             isFreehandMode = false;
             freehandBtn.style.background = 'white';
             freehandBtn.style.color = 'black';
@@ -460,5 +470,5 @@ map.on('pm:create', function(e) {
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
     
-    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12, чтобы открыть её).");
+    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12).");
 });
