@@ -341,41 +341,37 @@ addForm.addEventListener('submit', async function (e) {
     }
 });
 /* =========================================
-   ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Для админа)
+   ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Geoman)
    ========================================= */
-const drawnItems = new L.FeatureGroup();
-map.addLayer(drawnItems);
-
-const drawControl = new L.Control.Draw({
-    draw: {
-        polyline: {
-            shapeOptions: { color: '#2e7d32', weight: 4 }
-        },
-        polygon: false,
-        circle: false,
-        rectangle: false,
-        marker: false,
-        circlemarker: false
-    },
-    edit: { featureGroup: drawnItems }
+// Включаем панель инструментов Geoman
+map.pm.addControls({
+    position: 'topleft',
+    drawMarker: false,
+    drawCircle: false,
+    drawPolygon: false,
+    drawRectangle: false,
+    drawCircleMarker: false,
+    drawText: false,
+    drawPolyline: true, // Оставляем только рисование линий
+    editMode: true,
+    dragMode: false,
+    cutPolygon: false,
+    removalMode: true,
 });
-map.addControl(drawControl);
 
-// Когда вы нарисуете линию и завершите её (двойной клик), сработает этот код:
-map.on(L.Draw.Event.CREATED, function (e) {
+// Когда линия нарисована — забираем координаты
+map.on('pm:create', function(e) {
     const layer = e.layer;
-    drawnItems.addLayer(layer);
-    
-    // Получаем координаты
     const latlngs = layer.getLatLngs();
+    
     // Формируем массив в нужном формате [lat, lng]
     const coordsArray = latlngs.map(function(pt) { 
         return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
     
-    // Выводим готовый код в консоль браузера (F12 -> Console)
-    console.log("СКОПИРУЙТЕ ЭТО В data.js (в поле path):");
+    // Выводим в консоль (F12 -> Console), чтобы скопировать в data.js
+    console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
     
-    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12, чтобы открыть её).");
+    alert("Линия готова! Координаты в консоли (нажмите F12).");
 });
