@@ -378,6 +378,7 @@ addForm.addEventListener('submit', async function (e) {
 /* =========================================
    ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Geoman)
    ========================================= */
+// 1. Оставляем на панели только обычную линию и редактирование
 map.pm.addControls({
     position: 'topleft',
     drawMarker: false,
@@ -386,18 +387,53 @@ map.pm.addControls({
     drawRectangle: false,
     drawCircleMarker: false,
     drawText: false,
-    
-    drawPolyline: true,         // Рисование по точкам (классическая линия)
-    drawFreehandLine: true,     // РИСОВАНИЕ ОТ РУКИ (Карандаш) - вот эта кнопка!
-    
+    drawPolyline: true, // Обычная линия по точкам
     editMode: true,
     dragMode: false,
     cutPolygon: false,
     removalMode: true,
 });
 
-// Когда вы нарисуете линию (любым способом) и завершите её, сработает этот код:
+// 2. СОЗДАЕМ СВОЮ КНОПКУ ДЛЯ РИСОВАНИЯ ОТ РУКИ
+const freehandBtn = L.DomUtil.create('button', 'leaflet-bar');
+freehandBtn.innerHTML = '✏️ Рисовать от руки';
+freehandBtn.style.cssText = 'background: white; border: 2px solid rgba(0,0,0,0.2); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); margin-top: 10px; display: block;';
+
+// Добавляем кнопку на карту (в левый верхний угол, под кнопки зума)
+const customControl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd: function () {
+        const container = L.DomUtil.create('div');
+        container.appendChild(freehandBtn);
+        L.DomEvent.disableClickPropagation(container);
+        return container;
+    }
+});
+map.addControl(new customControl());
+
+// 3. ЛОГИКА РАБОТЫ КНОПКИ
+let isFreehandMode = false;
+
+freehandBtn.onclick = function() {
+    isFreehandMode = !isFreehandMode;
+    if (isFreehandMode) {
+        freehandBtn.style.background = '#2e7d32';
+        freehandBtn.style.color = 'white';
+        // Включаем режим свободного рисования (рисовать будет линию)
+        map.pm.enableDraw('Freehand', { freehandOptions: { fill: false } });
+    } else {
+        freehandBtn.style.background = 'white';
+        freehandBtn.style.color = 'black';
+        map.pm.disableDraw();
+    }
+};
+
+// 4. КОГДА ЛИНИЯ НАРИСОВАНА
 map.on('pm:create', function(e) {
+    isFreehandMode = false;
+    freehandBtn.style.background = 'white';
+    freehandBtn.style.color = 'black';
+
     const layer = e.layer;
     const latlngs = layer.getLatLngs();
     
@@ -406,7 +442,6 @@ map.on('pm:create', function(e) {
         return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
     
-    // Выводим готовый код в консоль браузера (F12 -> Console)
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
     
