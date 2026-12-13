@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Карта — ЭкоКарта: Филёвский парк</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
-    <!-- Шрифт Manrope и стили карты Leaflet -->
+    
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
     <link href="https://googleapis.com" rel="stylesheet">
@@ -13,9 +13,8 @@
     <!-- Стили Leaflet -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
     
-   <!-- Стили и скрипт Geoman (вместо leaflet.draw) -->
-<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
-<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
+    <!-- Стили Geoman -->
+    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
 
     <!-- Ваши стили -->
     <link rel="stylesheet" href="style.css">
@@ -45,7 +44,7 @@
         <button class="filter-btn" data-category="batteries">🔋 Батарейки</button>
         <button class="filter-btn" data-category="clothes">👕 Старая одежда</button>
         <button class="filter-btn" data-category="recycle">♻️ Вторсырьё</button>
-        <button class="filter-btn" data-category="trails">🥾 Зелёные тропы</button>
+        <button class="filter-btn" data-category="trails">🥾 Зелёные маршруты</button>
     </div>
 
     <!-- КОНТЕЙНЕР КАРТЫ -->
@@ -63,10 +62,10 @@
                     <option value="batteries">🔋 Приём батареек</option>
                     <option value="clothes">👕 Старая одежда</option>
                     <option value="recycle">♻️ Вторсырьё</option>
-                    <option value="trails">🥾 Зелёная тропа</option>
+                    <option value="trails">🥾 Зелёный маршрут</option>
                 </select>
                 <input type="text" id="objAddress" placeholder="Адрес или ориентир" required>
-                <input type="text" id="objLength" class="hidden" placeholder="Протяжённость (только для зелёных троп, например: 2.5 км)">
+                <input type="text" id="objLength" class="hidden" placeholder="Протяжённость (только для маршрутов, например: 2.5 км)">
                 <textarea id="objDesc" rows="3" placeholder="Описание, график работы, условия приёма..." required></textarea>
                 <button type="submit" class="btn-submit">Сохранить объект</button>
             </form>
@@ -78,13 +77,15 @@
         ЭкоКарта района Филёвский парк • Сделано с заботой о природе
     </footer>
 
-    <!-- Библиотеки -->
+    <!-- БИБЛИОТЕКИ (Подключаются в самом низу, в правильном порядке) -->
+    
+    <!-- 1. Leaflet (основа) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     
-   <!-- БИБЛИОТЕКА ДЛЯ РИСОВАНИЯ ЛИНИЙ (должна быть ПОСЛЕ Leaflet, но ДО script.js) -->
-    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+    <!-- 2. Geoman (для рисования, подключается ПОСЛЕ Leaflet) -->
+    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
 
-    <!-- Ваши скрипты -->
+    <!-- 3. Ваши скрипты -->
     <script src="data.js"></script>
     <script src="script.js"></script>
 </body>
