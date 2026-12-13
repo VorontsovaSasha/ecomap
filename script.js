@@ -406,3 +406,22 @@ map.on('pm:create', function(e) {
     
     alert("Линия готова! Координаты в консоли (нажмите F12).");
 });
+// Включаем панель инструментов Geoman
+map.pm.addControls({
+    position: 'topleft',
+    drawMarker: false,
+    drawCircle: false,
+    drawPolygon: false,
+    drawRectangle: false,
+    drawCircleMarker: false,
+    drawText: false,
+    drawPolyline: true,
+    
+    // ВОТ ОНА — НАСТРОЙКА РИСОВАНИЯ ОТ РУКИ:
+    drawFreehand: true, 
+
+    editMode: true,
+    dragMode: false,
+    cutPolygon: false,
+    removalMode: true,
+});
