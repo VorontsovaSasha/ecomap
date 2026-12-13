@@ -386,42 +386,29 @@ map.pm.addControls({
     drawRectangle: false,
     drawCircleMarker: false,
     drawText: false,
-    drawPolyline: true,
+    
+    drawPolyline: true,         // Рисование по точкам (классическая линия)
+    drawFreehandLine: true,     // РИСОВАНИЕ ОТ РУКИ (Карандаш) - вот эта кнопка!
+    
     editMode: true,
     dragMode: false,
     cutPolygon: false,
     removalMode: true,
 });
 
+// Когда вы нарисуете линию (любым способом) и завершите её, сработает этот код:
 map.on('pm:create', function(e) {
     const layer = e.layer;
     const latlngs = layer.getLatLngs();
     
+    // Формируем массив в нужном формате [lat, lng]
     const coordsArray = latlngs.map(function(pt) { 
         return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
     
+    // Выводим готовый код в консоль браузера (F12 -> Console)
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
     
-    alert("Линия готова! Координаты в консоли (нажмите F12).");
-});
-// Включаем панель инструментов Geoman
-map.pm.addControls({
-    position: 'topleft',
-    drawMarker: false,
-    drawCircle: false,
-    drawPolygon: false,
-    drawRectangle: false,
-    drawCircleMarker: false,
-    drawText: false,
-    drawPolyline: true,
-    
-    // ВОТ ОНА — НАСТРОЙКА РИСОВАНИЯ ОТ РУКИ:
-    drawFreehand: true, 
-
-    editMode: true,
-    dragMode: false,
-    cutPolygon: false,
-    removalMode: true,
+    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12, чтобы открыть её).");
 });
