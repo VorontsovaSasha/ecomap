@@ -371,92 +371,37 @@ addForm.addEventListener('submit', async function (e) {
 });
 
 /* =========================================
-   СВОБОДНОЕ РИСОВАНИЕ ОТ РУКИ (БЕЗ GEOMAN)
+   СТАНДАРТНЫЕ ИНСТРУМЕНТЫ РИСОВАНИЯ (Geoman)
    ========================================= */
-let isDrawing = false;
-let drawnPoints = [];
-
-// Создаем кнопку
-const drawBtn = L.DomUtil.create('button', 'leaflet-bar');
-drawBtn.innerHTML = '✏️ Рисовать от руки';
-drawBtn.style.cssText = 'background: white; border: 2px solid rgba(0,0,0,0.2); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); margin-top: 10px; display: block; z-index: 1000;';
-
-const customControl = L.Control.extend({
-    options: { position: 'topleft' },
-    onAdd: function () {
-        const container = L.DomUtil.create('div');
-        container.appendChild(drawBtn);
-        L.DomEvent.disableClickPropagation(container);
-        return container;
-    }
+map.pm.addControls({
+    position: 'topleft',
+    drawMarker: false,
+    drawCircle: false,
+    drawPolygon: false,
+    drawRectangle: false,
+    drawCircleMarker: false,
+    drawText: false,
+    drawPolyline: true,  // Рисование по точкам
+    drawFreehand: false, // Отключаем "от руки"
+    editMode: true,      // Редактирование
+    dragMode: false,
+    cutPolygon: false,
+    removalMode: true,   // Удаление
 });
-map.addControl(new customControl());
 
-let isDrawMode = false;
-
-drawBtn.onclick = function() {
-    isDrawMode = !isDrawMode;
-    if (isDrawMode) {
-        drawBtn.style.background = '#2e7d32';
-        drawBtn.style.color = 'white';
-        map.dragging.disable(); // Отключаем перетаскивание карты
-        mapContainer.style.cursor = 'crosshair';
-        console.log("Режим рисования включен. Зажмите ЛКМ и ведите мышкой.");
-    } else {
-        drawBtn.style.background = 'white';
-        drawBtn.style.color = 'black';
-        map.dragging.enable();
-        mapContainer.style.cursor = '';
-    }
-};
-
-// Начало рисования
-map.on('mousedown', function(e) {
-    if (!isDrawMode) return;
-    isDrawing = true;
-    drawnPoints = [e.latlng]; // Начинаем с текущей точки
+// Когда вы нарисуете линию по точкам и завершите (двойной клик), сработает этот код:
+map.on('pm:create', function(e) {
+    const layer = e.layer;
+    const latlngs = layer.getLatLngs();
     
-    // Временная линия
-    if (window.currentDrawLine) map.removeLayer(window.currentDrawLine);
-    window.currentDrawLine = L.polyline(drawnPoints, {
-        color: '#2e7d32', weight: 3.5, opacity: 0.8, lineJoin: 'round', lineCap: 'round'
-    }).addTo(map);
-});
-
-// Процесс рисования (движение мыши)
-map.on('mousemove', function(e) {
-    if (!isDrawing) return;
-    drawnPoints.push(e.latlng);
-    window.currentDrawLine.setLatLngs(drawnPoints);
-});
-
-// Конец рисования (отпускаем мышь)
-map.on('mouseup', function(e) {
-    if (!isDrawing) return;
-    isDrawing = false;
-    
-    if (window.currentDrawLine) {
-        map.removeLayer(window.currentDrawLine);
-        window.currentDrawLine = null;
-    }
-
-    if (drawnPoints.length < 3) {
-        alert('Линия слишком короткая. Попробуйте еще раз.');
-        return;
-    }
-
-    // Убираем лишние точки, чтобы линия была плавной
-    const simpleCoords = drawnPoints.filter(function(pt, idx) {
-        return idx === 0 || idx === drawnPoints.length - 1 || idx % 3 === 0;
-    }).map(function(pt) {
-        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))];
+    // Формируем массив координат
+    const coordsArray = latlngs.map(function(pt) { 
+        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
-
+    
+    // Выводим координаты в консоль браузера
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
-    console.log(JSON.stringify(simpleCoords));
+    console.log(JSON.stringify(coordsArray));
     
-    alert("Линия нарисована! Координаты выведены в консоль (нажмите F12).");
-    
-    // Автоматически выключаем режим рисования после завершения
-    drawBtn.onclick();
+    alert("Линия нарисована! Координаты выведены в консоль (F12).");
 });
