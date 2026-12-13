@@ -41,13 +41,10 @@ const categoryConfig = {
     batteries: { name: 'Приём батареек', emoji: '🔋', color: '#f57c00' },
     clothes: { name: 'Старая одежда', emoji: '👕', color: '#8e24aa' },
     recycle: { name: 'Вторсырьё', emoji: '♻️', color: '#0288d1' },
-    trails: { name: 'Зелёная тропа', emoji: '🥾', color: '#2e7d32' }
+    trails: { name: 'Зелёный маршрут', emoji: '🥾', color: '#2e7d32' }
 };
 
-/* ====== ГЕОМЕТРИЯ ЭКОТРОП ======
-   Ключ — название тропы (совпадает с name в data.js / Supabase).
-   Значение — массив [lat, lng]. Так линии работают и для объектов,
-   загруженных из облака (там нет колонки path). */
+/* ====== ГЕОМЕТРИЯ ЭКОТРОП ====== */
 const trailPaths = {};
 if (typeof initialEcoObjects !== 'undefined') {
     initialEcoObjects.forEach(function (o) {
@@ -68,12 +65,47 @@ function hideTrailPath() {
     activeTrailId = null;
 }
 
+/* ====== АЛГОРИТМ СГЛАЖИВАНИЯ (СПЛАЙН КАТМУЛЛА-РОМА) ====== */
+/* Превращает угловатые линии в плавные кривые, не требуя внешних библиотек */
+function smoothPath(coords, iterations) {
+    if (!coords || coords.length < 3) return coords;
+    let pts = coords.map(function(c) { return [c[0], c[1]]; });
+    
+    for (let k = 0; k < iterations; k++) {
+        let newPts = [pts[0]];
+        for (let i = 0; i < pts.length - 1; i++) {
+            let p0 = pts[Math.max(0, i - 1)];
+            let p1 = pts[i];
+            let p2 = pts[i + 1];
+            let p3 = pts[Math.min(pts.length - 1, i + 2)];
+            
+            let q1 = [
+                0.75 * p1[0] + 0.25 * p2[0],
+                0.75 * p1[1] + 0.25 * p2[1]
+            ];
+            let q2 = [
+                0.25 * p1[0] + 0.75 * p2[0],
+                0.25 * p1[1] + 0.75 * p2[1]
+            ];
+            newPts.push(q1);
+            newPts.push(q2);
+        }
+        newPts.push(pts[pts.length - 1]);
+        pts = newPts;
+    }
+    return pts;
+}
+
 function showTrailPath(obj) {
     const coords = trailPaths[obj.name];
     if (!coords) return;
     hideTrailPath();
+
+    // Применяем сглаживание (2 итерации достаточно для плавности без потери формы)
+    const smoothCoords = smoothPath(coords, 2);
+
     // Белая «подложка», чтобы линия читалась на любом фоне
-    const halo = L.polyline(coords, {
+    const halo = L.polyline(smoothCoords, {
         color: '#ffffff',
         weight: 7,
         opacity: 0.65,
@@ -81,17 +113,25 @@ function showTrailPath(obj) {
         lineCap: 'round',
         interactive: false
     });
-    // Сама тонкая зелёная линия тропы
-    const line = L.polyline(coords, {
+    
+    // Сама тонкая зелёная линия маршрута
+    const line = L.polyline(smoothCoords, {
         color: '#2e7d32',
         weight: 3.5,
         opacity: 0.95,
         lineJoin: 'round',
         lineCap: 'round'
     });
+
+    /* 
+    // ЕСЛИ ВЫ ХОТИТЕ ИСПОЛЬЗОВАТЬ ПЛАГИН LEAFLET-SPLINE ВМЕСТО ВСТРОЕННОЙ ФУНКЦИИ:
+    // Раскомментируйте код ниже и закомментируйте два блока L.polyline выше.
+    const halo = L.polyline(coords, { color: '#ffffff', weight: 7, opacity: 0.65, interactive: false });
+    const line = L.spline(coords, { color: '#2e7d32', weight: 3.5, opacity: 0.95, smoothing: 0.1 });
+    */
+
     activeTrailLayer = L.layerGroup([halo, line]).addTo(map);
     activeTrailId = obj.id;
-    //map.fitBounds(line.getBounds(), { padding: [30, 30], maxZoom: 15 });
 }
 
 window.toggleTrailPath = function (objId) {
@@ -344,7 +384,6 @@ addForm.addEventListener('submit', async function (e) {
 /* =========================================
    ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Geoman)
    ========================================= */
-// Включаем панель инструментов Geoman
 map.pm.addControls({
     position: 'topleft',
     drawMarker: false,
@@ -353,14 +392,13 @@ map.pm.addControls({
     drawRectangle: false,
     drawCircleMarker: false,
     drawText: false,
-    drawPolyline: true, // Оставляем только рисование линий
+    drawPolyline: true,
     editMode: true,
     dragMode: false,
     cutPolygon: false,
     removalMode: true,
 });
 
-// Когда линия нарисована — забираем координаты
 map.on('pm:create', function(e) {
     const layer = e.layer;
     const latlngs = layer.getLatLngs();
