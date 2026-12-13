@@ -65,43 +65,39 @@ function hideTrailPath() {
     activeTrailId = null;
 }
 
-/* ====== АЛГОРИТМ СГЛАЖИВАНИЯ (СПЛАЙН КАТМУЛЛА-РОМА) ====== */
-/* ====== АЛГОРИТМ СГЛАЖИВАНИЯ (КРИВАЯ БЕЗЬЕ) ====== */
-function smoothPath(coords, tension) {
+/* ====== ВСТРОЕННЫЙ АЛГОРИТМ ИЗГИБА ЛИНИЙ (КРИВАЯ БЕЗЬЕ) ====== */
+function createCurvedPath(coords) {
     if (!coords || coords.length < 3) return coords;
-    let pts = [];
-    tension = tension || 0.2; // 0.2 — хорошая плавность (от 0 до 1)
-
+    let result = [];
+    // Вставляем по 15 промежуточных точек между каждым отрезком
+    let steps = 15; 
     for (let i = 0; i < coords.length - 1; i++) {
         let p0 = coords[Math.max(0, i - 1)];
         let p1 = coords[i];
         let p2 = coords[i + 1];
         let p3 = coords[Math.min(coords.length - 1, i + 2)];
 
-        // Количество шагов между двумя точками (чем больше, тем плавнее)
-        let steps = 10; 
-        
-        for (let t = 0; t < steps; t++) {
-            let t1 = t / steps;
-            let t2 = t1 * t1;
-            let t3 = t2 * t1;
+        for (let j = 0; j < steps; j++) {
+            let t = j / steps;
+            let t2 = t * t;
+            let t3 = t2 * t;
 
-            // Формула Catmull-Rom с натяжением (tension)
+            // Формула сплайна Catmull-Rom (создает красивый изгиб)
             let lat = 0.5 * ((2 * p1[0]) +
-                (-p0[0] + p2[0]) * t1 * tension +
-                (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 * tension +
-                (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3 * tension);
+                (-p0[0] + p2[0]) * t +
+                (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+                (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
 
             let lng = 0.5 * ((2 * p1[1]) +
-                (-p0[1] + p2[1]) * t1 * tension +
-                (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 * tension +
-                (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3 * tension);
+                (-p0[1] + p2[1]) * t +
+                (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+                (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
 
-            pts.push([lat, lng]);
+            result.push([lat, lng]);
         }
     }
-    pts.push(coords[coords.length - 1]);
-    return pts;
+    result.push(coords[coords.length - 1]);
+    return result;
 }
 
 function showTrailPath(obj) {
@@ -109,11 +105,11 @@ function showTrailPath(obj) {
     if (!coords) return;
     hideTrailPath();
 
-    // Применяем сглаживание Безье (0.3 - коэффициент натяжения)
-    const smoothCoords = smoothPath(coords, 0.3);
+    // Превращаем прямые отрезки в изогнутую линию
+    const curvedCoords = createCurvedPath(coords);
 
-    // Белая «подложка», чтобы линия читалась на любом фоне
-    const halo = L.polyline(smoothCoords, {
+    // Белая «подложка»
+    const halo = L.polyline(curvedCoords, {
         color: '#ffffff',
         weight: 7,
         opacity: 0.65,
@@ -122,8 +118,8 @@ function showTrailPath(obj) {
         interactive: false
     });
     
-    // Сама тонкая зелёная линия маршрута
-    const line = L.polyline(smoothCoords, {
+    // Сама зелёная линия
+    const line = L.polyline(curvedCoords, {
         color: '#2e7d32',
         weight: 3.5,
         opacity: 0.95,
@@ -260,7 +256,6 @@ function renderMarkers(categoryFilter) {
                 const isFav = userFavs.includes(obj.id);
                 actionButtonsHtml += '<button onclick="toggleFavorite(' + obj.id + ')" class="' + (isFav ? 'popup-action-btn fav-active' : 'popup-action-btn') + '">' + (isFav ? '❤️ В избранном' : '🤍 В избранное') + '</button>';
             }
-            // Кнопка показа маршрута — доступна всем, даже гостям
             if (obj.category === 'trails' && trailPaths[obj.name]) {
                 actionButtonsHtml += '<button onclick="toggleTrailPath(' + obj.id + ')" class="popup-action-btn">🥾 Показать/скрыть маршрут</button>';
             }
@@ -274,7 +269,6 @@ function renderMarkers(categoryFilter) {
             marker.bindPopup(popupContent, { autoPan: true, autoPanPadding: [30, 30], maxWidth: 280, minWidth: 240, autoClose: true, closeOnClick: true });
 
             marker.on('click', function () {
-                // Для тропы — рисуем/скрываем зелёную линию и подстраиваем вид
                 if (obj.category === 'trails' && trailPaths[obj.name]) {
                     if (activeTrailId === obj.id) {
                         hideTrailPath();
@@ -336,7 +330,6 @@ closeModalBtn.onclick = function () { modal.classList.add('hidden'); disablePick
 
 map.on('click', function (e) {
     if (!isPickMode) {
-        // Клик по пустой карте скрывает активную линию тропы
         if (activeTrailLayer) hideTrailPath();
         return;
     }
@@ -404,12 +397,10 @@ map.on('pm:create', function(e) {
     const layer = e.layer;
     const latlngs = layer.getLatLngs();
     
-    // Формируем массив в нужном формате [lat, lng]
     const coordsArray = latlngs.map(function(pt) { 
         return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
     
-    // Выводим в консоль (F12 -> Console), чтобы скопировать в data.js
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
     
