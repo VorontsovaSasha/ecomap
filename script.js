@@ -66,33 +66,41 @@ function hideTrailPath() {
 }
 
 /* ====== АЛГОРИТМ СГЛАЖИВАНИЯ (СПЛАЙН КАТМУЛЛА-РОМА) ====== */
-/* Превращает угловатые линии в плавные кривые, не требуя внешних библиотек */
-function smoothPath(coords, iterations) {
+/* ====== АЛГОРИТМ СГЛАЖИВАНИЯ (КРИВАЯ БЕЗЬЕ) ====== */
+function smoothPath(coords, tension) {
     if (!coords || coords.length < 3) return coords;
-    let pts = coords.map(function(c) { return [c[0], c[1]]; });
-    
-    for (let k = 0; k < iterations; k++) {
-        let newPts = [pts[0]];
-        for (let i = 0; i < pts.length - 1; i++) {
-            let p0 = pts[Math.max(0, i - 1)];
-            let p1 = pts[i];
-            let p2 = pts[i + 1];
-            let p3 = pts[Math.min(pts.length - 1, i + 2)];
-            
-            let q1 = [
-                0.75 * p1[0] + 0.25 * p2[0],
-                0.75 * p1[1] + 0.25 * p2[1]
-            ];
-            let q2 = [
-                0.25 * p1[0] + 0.75 * p2[0],
-                0.25 * p1[1] + 0.75 * p2[1]
-            ];
-            newPts.push(q1);
-            newPts.push(q2);
+    let pts = [];
+    tension = tension || 0.2; // 0.2 — хорошая плавность (от 0 до 1)
+
+    for (let i = 0; i < coords.length - 1; i++) {
+        let p0 = coords[Math.max(0, i - 1)];
+        let p1 = coords[i];
+        let p2 = coords[i + 1];
+        let p3 = coords[Math.min(coords.length - 1, i + 2)];
+
+        // Количество шагов между двумя точками (чем больше, тем плавнее)
+        let steps = 10; 
+        
+        for (let t = 0; t < steps; t++) {
+            let t1 = t / steps;
+            let t2 = t1 * t1;
+            let t3 = t2 * t1;
+
+            // Формула Catmull-Rom с натяжением (tension)
+            let lat = 0.5 * ((2 * p1[0]) +
+                (-p0[0] + p2[0]) * t1 * tension +
+                (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 * tension +
+                (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3 * tension);
+
+            let lng = 0.5 * ((2 * p1[1]) +
+                (-p0[1] + p2[1]) * t1 * tension +
+                (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 * tension +
+                (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3 * tension);
+
+            pts.push([lat, lng]);
         }
-        newPts.push(pts[pts.length - 1]);
-        pts = newPts;
     }
+    pts.push(coords[coords.length - 1]);
     return pts;
 }
 
@@ -101,8 +109,8 @@ function showTrailPath(obj) {
     if (!coords) return;
     hideTrailPath();
 
-    // Применяем сглаживание (2 итерации достаточно для плавности без потери формы)
-    const smoothCoords = smoothPath(coords, 2);
+    // Применяем сглаживание Безье (0.3 - коэффициент натяжения)
+    const smoothCoords = smoothPath(coords, 0.3);
 
     // Белая «подложка», чтобы линия читалась на любом фоне
     const halo = L.polyline(smoothCoords, {
@@ -122,13 +130,6 @@ function showTrailPath(obj) {
         lineJoin: 'round',
         lineCap: 'round'
     });
-
-    /* 
-    // ЕСЛИ ВЫ ХОТИТЕ ИСПОЛЬЗОВАТЬ ПЛАГИН LEAFLET-SPLINE ВМЕСТО ВСТРОЕННОЙ ФУНКЦИИ:
-    // Раскомментируйте код ниже и закомментируйте два блока L.polyline выше.
-    const halo = L.polyline(coords, { color: '#ffffff', weight: 7, opacity: 0.65, interactive: false });
-    const line = L.spline(coords, { color: '#2e7d32', weight: 3.5, opacity: 0.95, smoothing: 0.1 });
-    */
 
     activeTrailLayer = L.layerGroup([halo, line]).addTo(map);
     activeTrailId = obj.id;
