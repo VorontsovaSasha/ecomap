@@ -13,8 +13,9 @@
     <!-- Стили Leaflet -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
     
-    <!-- СТИЛИ ДЛЯ РИСОВАНИЯ (Leaflet.draw) -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"/>
+   <!-- Стили и скрипт Geoman (вместо leaflet.draw) -->
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
 
     <!-- Ваши стили -->
     <link rel="stylesheet" href="style.css">
@@ -80,9 +81,8 @@
     <!-- Библиотеки -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     
-    <!-- Стили и скрипт Geoman (вместо leaflet.draw) -->
-    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
-    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
+   <!-- БИБЛИОТЕКА ДЛЯ РИСОВАНИЯ ЛИНИЙ (должна быть ПОСЛЕ Leaflet, но ДО script.js) -->
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 
     <!-- Ваши скрипты -->
     <script src="data.js"></script>
