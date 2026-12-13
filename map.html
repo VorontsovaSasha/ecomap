@@ -6,15 +6,13 @@
     <title>Карта — ЭкоКарта: Филёвский парк</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
     
+    <!-- Шрифты -->
     <link rel="preconnect" href="https://googleapis.com">
     <link rel="preconnect" href="https://gstatic.com" crossorigin>
     <link href="https://googleapis.com" rel="stylesheet">
     
     <!-- Стили Leaflet -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-    
-    <!-- Стили Geoman -->
-    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
 
     <!-- Ваши стили -->
     <link rel="stylesheet" href="style.css">
@@ -82,10 +80,7 @@
     <!-- 1. Leaflet (основа) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     
-    <!-- 2. Geoman (для рисования линий) -->
-    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
-
-    <!-- 3. Ваши скрипты -->
+    <!-- 2. Ваши скрипты (идут строго после Leaflet) -->
     <script src="data.js"></script>
     <script src="script.js"></script>
 </body>
