@@ -103,7 +103,7 @@ function showTrailPath(obj) {
     if (!coords) return;
     hideTrailPath();
 
-    const curvedCoords = createCurvedPath(coords);
+    const curvedCoords = coords;
 
     const halo = L.polyline(curvedCoords, {
         color: '#ffffff',
