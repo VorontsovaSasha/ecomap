@@ -69,7 +69,6 @@ function hideTrailPath() {
 function createCurvedPath(coords) {
     if (!coords || coords.length < 3) return coords;
     let result = [];
-    // Вставляем по 15 промежуточных точек между каждым отрезком
     let steps = 15; 
     for (let i = 0; i < coords.length - 1; i++) {
         let p0 = coords[Math.max(0, i - 1)];
@@ -82,7 +81,6 @@ function createCurvedPath(coords) {
             let t2 = t * t;
             let t3 = t2 * t;
 
-            // Формула сплайна Catmull-Rom (создает красивый изгиб)
             let lat = 0.5 * ((2 * p1[0]) +
                 (-p0[0] + p2[0]) * t +
                 (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
@@ -105,10 +103,8 @@ function showTrailPath(obj) {
     if (!coords) return;
     hideTrailPath();
 
-    // Превращаем прямые отрезки в изогнутую линию
     const curvedCoords = createCurvedPath(coords);
 
-    // Белая «подложка»
     const halo = L.polyline(curvedCoords, {
         color: '#ffffff',
         weight: 7,
@@ -118,7 +114,6 @@ function showTrailPath(obj) {
         interactive: false
     });
     
-    // Сама зелёная линия
     const line = L.polyline(curvedCoords, {
         color: '#2e7d32',
         weight: 3.5,
@@ -376,98 +371,92 @@ addForm.addEventListener('submit', async function (e) {
 });
 
 /* =========================================
-   ИНСТРУМЕНТ ДЛЯ РИСОВАНИЯ ТРОП (Geoman)
+   СВОБОДНОЕ РИСОВАНИЕ ОТ РУКИ (БЕЗ GEOMAN)
    ========================================= */
+let isDrawing = false;
+let drawnPoints = [];
 
-// 1. Добавляем на карту только обычную линию и редактирование
-map.pm.addControls({
-    position: 'topleft',
-    drawMarker: false,
-    drawCircle: false,
-    drawPolygon: false,
-    drawRectangle: false,
-    drawCircleMarker: false,
-    drawText: false,
-    drawPolyline: true,
-    editMode: true,
-    dragMode: false,
-    cutPolygon: false,
-    removalMode: true,
-});
+// Создаем кнопку
+const drawBtn = L.DomUtil.create('button', 'leaflet-bar');
+drawBtn.innerHTML = '✏️ Рисовать от руки';
+drawBtn.style.cssText = 'background: white; border: 2px solid rgba(0,0,0,0.2); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); margin-top: 10px; display: block; z-index: 1000;';
 
-// 2. СОЗДАЕМ СВОЮ КНОПКУ ДЛЯ РИСОВАНИЯ ОТ РУКИ
-const freehandBtn = L.DomUtil.create('button', 'leaflet-bar');
-freehandBtn.innerHTML = '✏️ Рисовать от руки';
-freehandBtn.style.cssText = 'background: white; border: 2px solid rgba(0,0,0,0.2); border-radius: 4px; padding: 8px 12px; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); margin-top: 10px; display: block;';
-
-// Добавляем кнопку на карту (в левый верхний угол, под кнопки зума)
 const customControl = L.Control.extend({
     options: { position: 'topleft' },
     onAdd: function () {
         const container = L.DomUtil.create('div');
-        container.appendChild(freehandBtn);
+        container.appendChild(drawBtn);
         L.DomEvent.disableClickPropagation(container);
         return container;
     }
 });
 map.addControl(new customControl());
 
-// 3. ЛОГИКА РАБОТЫ КНОПКИ
-let isFreehandMode = false;
+let isDrawMode = false;
 
-freehandBtn.onclick = function() {
-    try {
-        map.pm.disableDraw();
-    } catch (e) {}
-
-    isFreehandMode = !isFreehandMode;
-    if (isFreehandMode) {
-        freehandBtn.style.background = '#2e7d32';
-        freehandBtn.style.color = 'white';
-
-        try {
-            // Главное исправление: принудительно подключаем Geoman к уже созданной карте
-            if (!map.pm && typeof L !== 'undefined' && L.PM) {
-                console.log("Подключаем Geoman к существующей карте...");
-                L.PM.reInitLayer(map);
-            }
-
-            // Теперь пробуем включить режим
-            map.pm.enableDraw('Freehand', {
-                freehandOptions: { fill: false },
-                pathOptions: { color: '#2e7d32', weight: 3.5 }
-            });
-            console.log('Режим Freehand включен');
-
-        } catch (err) {
-            console.error('Ошибка включения Freehand:', err);
-            alert('Не удалось включить рисование. Ошибка: ' + err.message);
-            isFreehandMode = false;
-            freehandBtn.style.background = 'white';
-            freehandBtn.style.color = 'black';
-        }
+drawBtn.onclick = function() {
+    isDrawMode = !isDrawMode;
+    if (isDrawMode) {
+        drawBtn.style.background = '#2e7d32';
+        drawBtn.style.color = 'white';
+        map.dragging.disable(); // Отключаем перетаскивание карты
+        mapContainer.style.cursor = 'crosshair';
+        console.log("Режим рисования включен. Зажмите ЛКМ и ведите мышкой.");
     } else {
-        freehandBtn.style.background = 'white';
-        freehandBtn.style.color = 'black';
+        drawBtn.style.background = 'white';
+        drawBtn.style.color = 'black';
+        map.dragging.enable();
+        mapContainer.style.cursor = '';
     }
 };
 
-// 4. КОГДА ЛИНИЯ НАРИСОВАНА
-map.on('pm:create', function(e) {
-    isFreehandMode = false;
-    freehandBtn.style.background = 'white';
-    freehandBtn.style.color = 'black';
+// Начало рисования
+map.on('mousedown', function(e) {
+    if (!isDrawMode) return;
+    isDrawing = true;
+    drawnPoints = [e.latlng]; // Начинаем с текущей точки
+    
+    // Временная линия
+    if (window.currentDrawLine) map.removeLayer(window.currentDrawLine);
+    window.currentDrawLine = L.polyline(drawnPoints, {
+        color: '#2e7d32', weight: 3.5, opacity: 0.8, lineJoin: 'round', lineCap: 'round'
+    }).addTo(map);
+});
 
-    const layer = e.layer;
-    const latlngs = layer.getLatLngs();
+// Процесс рисования (движение мыши)
+map.on('mousemove', function(e) {
+    if (!isDrawing) return;
+    drawnPoints.push(e.latlng);
+    window.currentDrawLine.setLatLngs(drawnPoints);
+});
+
+// Конец рисования (отпускаем мышь)
+map.on('mouseup', function(e) {
+    if (!isDrawing) return;
+    isDrawing = false;
     
-    // Формируем массив в нужном формате [lat, lng]
-    const coordsArray = latlngs.map(function(pt) { 
-        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
+    if (window.currentDrawLine) {
+        map.removeLayer(window.currentDrawLine);
+        window.currentDrawLine = null;
+    }
+
+    if (drawnPoints.length < 3) {
+        alert('Линия слишком короткая. Попробуйте еще раз.');
+        return;
+    }
+
+    // Убираем лишние точки, чтобы линия была плавной
+    const simpleCoords = drawnPoints.filter(function(pt, idx) {
+        return idx === 0 || idx === drawnPoints.length - 1 || idx % 3 === 0;
+    }).map(function(pt) {
+        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))];
     });
-    
+
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
-    console.log(JSON.stringify(coordsArray));
+    console.log(JSON.stringify(simpleCoords));
     
     alert("Линия нарисована! Координаты выведены в консоль (нажмите F12).");
+    
+    // Автоматически выключаем режим рисования после завершения
+    drawBtn.onclick();
 });
