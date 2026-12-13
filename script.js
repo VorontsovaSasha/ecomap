@@ -416,7 +416,6 @@ map.addControl(new customControl());
 let isFreehandMode = false;
 
 freehandBtn.onclick = function() {
-    // Всегда сначала отключаем любые активные режимы рисования
     try {
         map.pm.disableDraw();
     } catch (e) {}
@@ -427,15 +426,15 @@ freehandBtn.onclick = function() {
         freehandBtn.style.color = 'white';
 
         try {
-            // ПРИНУДИТЕЛЬНАЯ ИНИЦИАЛИЗАЦИЯ: если объект map.pm не существует, создаем его
-            if (!map.pm) {
-                console.log("Инициализируем Geoman вручную...");
-                L.PM.addMap(map);
+            // Главное исправление: принудительно подключаем Geoman к уже созданной карте
+            if (!map.pm && typeof L !== 'undefined' && L.PM) {
+                console.log("Подключаем Geoman к существующей карте...");
+                L.PM.reInitLayer(map);
             }
 
-            // Включаем режим рисования линии от руки
+            // Теперь пробуем включить режим
             map.pm.enableDraw('Freehand', {
-                freehandOptions: { fill: false }, // false = линия
+                freehandOptions: { fill: false },
                 pathOptions: { color: '#2e7d32', weight: 3.5 }
             });
             console.log('Режим Freehand включен');
