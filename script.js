@@ -415,16 +415,31 @@ map.addControl(new customControl());
 let isFreehandMode = false;
 
 freehandBtn.onclick = function() {
+    // Всегда сначала отключаем любые активные режимы рисования
+    map.pm.disableDraw();
+    
     isFreehandMode = !isFreehandMode;
     if (isFreehandMode) {
         freehandBtn.style.background = '#2e7d32';
         freehandBtn.style.color = 'white';
-        // Включаем режим свободного рисования (рисовать будет линию)
-        map.pm.enableDraw('Freehand', { freehandOptions: { fill: false } });
+        
+        // Пытаемся включить режим и ловим ошибку
+        try {
+            map.pm.enableDraw('Freehand', { 
+                freehandOptions: { fill: false }, // false = линия, true = полигон
+                pathOptions: { color: '#2e7d32', weight: 3.5 } // сразу задаем цвет
+            });
+            console.log('Режим Freehand включен');
+        } catch (err) {
+            console.error('Ошибка включения Freehand:', err);
+            alert('Не удалось включить рисование. Проверьте консоль (F12).');
+            isFreehandMode = false;
+            freehandBtn.style.background = 'white';
+            freehandBtn.style.color = 'black';
+        }
     } else {
         freehandBtn.style.background = 'white';
         freehandBtn.style.color = 'black';
-        map.pm.disableDraw();
     }
 };
 
