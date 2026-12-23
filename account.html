@@ -191,6 +191,11 @@
                 if (found.email === ADMIN_EMAIL) found.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
                 currentUser = found;
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('cabinetSection').classList.remove('hidden');
+                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
+                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
+                document.getElementById('loadingPlaceholder').style.display = 'none';
                 document.documentElement.classList.add('has-user');
                 renderCabinet();
             } catch (err) {
@@ -212,6 +217,10 @@
                 currentUser = created.at(0);
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
                 document.documentElement.classList.add('has-user');
+                document.getElementById('cabinetSection').classList.remove('hidden');
+                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
+                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
+                document.getElementById('loadingPlaceholder').style.display = 'none';
                 renderCabinet();
             } catch (err) {
                 showError('Ошибка регистрации: ' + err.message);
