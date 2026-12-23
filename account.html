@@ -11,6 +11,8 @@
         document.write('<link rel="stylesheet" href="' + fontUrl + '">');
     </script>
     <link rel="stylesheet" href="style.css">
+
+    <!-- Мгновенная проверка авторизации до отрисовки -->
     <script>
         if (localStorage.getItem('ecoCurrentUser')) {
             document.documentElement.classList.add('has-user');
@@ -29,7 +31,12 @@
             <a href="map.html" class="btn-auth">Открыть карту</a>
         </div>
     </header>
+
     <div class="account-container">
+        <div id="loadingPlaceholder" style="text-align:center;padding:80px 20px;color:#2e7d32;font-size:18px;">
+            Загрузка личного кабинета...
+        </div>
+
         <div id="authSection" class="account-card">
             <div class="auth-tabs">
                 <button id="tabLogin" class="auth-tab active">Вход</button>
@@ -56,6 +63,7 @@
                 <div style="text-align:center;margin-top:10px;"><a href="#" id="backToLoginLink" style="color:#666;font-size:0.9rem;text-decoration:none;">← Вернуться ко входу</a></div>
             </form>
         </div>
+
         <div id="cabinetSection" class="account-card cabinet-wide hidden">
             <div class="cabinet-header">
                 <h2 id="userGreeting">Привет!</h2>
@@ -81,6 +89,7 @@
             <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
         </div>
     </div>
+
     <script src="data.js"></script>
     <script>
         const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
@@ -109,7 +118,12 @@
             return cat;
         }
 
-                        async function ensureCloudObjects() {
+        function hidePlaceholder() {
+            const ph = document.getElementById('loadingPlaceholder');
+            if (ph) ph.style.display = 'none';
+        }
+
+        async function ensureCloudObjects() {
             const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
             try {
                 let dbObjects = await sbFetch('eco_objects?select=*&order=id.desc');
@@ -127,7 +141,7 @@
                             lng: o.lng,
                             status: o.status || 'Проверено',
                             description: o.description || '',
-                            author_email: currentUser ? currentUser.email : ADMIN_EMAIL,
+                            author_email: currentUser ? currentUser.email : ADMIN_EMAIL
                         };
                     });
                     try {
@@ -145,7 +159,6 @@
                 return baseList;
             }
         }
-
 
         let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
         const tabLogin = document.getElementById('tabLogin');
@@ -178,6 +191,7 @@
                 if (found.email === ADMIN_EMAIL) found.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
                 currentUser = found;
+                document.documentElement.classList.add('has-user');
                 renderCabinet();
             } catch (err) {
                 showError('Ошибка базы данных: ' + err.message);
@@ -197,8 +211,9 @@
                 const created = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify({ name: name, email: email, password: password, role: role, favorites: new Array() }) });
                 currentUser = created.at(0);
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+                document.documentElement.classList.add('has-user');
                 renderCabinet();
-                        } catch (err) {
+            } catch (err) {
                 showError('Ошибка регистрации: ' + err.message);
             }
         });
@@ -223,6 +238,7 @@
         document.getElementById('logoutBtn').onclick = function () {
             localStorage.removeItem('ecoCurrentUser');
             currentUser = null;
+            document.documentElement.classList.remove('has-user');
             document.getElementById('cabinetSection').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
             loginForm.reset(); registerForm.reset(); resetForm.reset();
@@ -262,11 +278,16 @@
         };
 
         async function renderCabinet() {
-            if (!currentUser) return;
-                document.getElementById('authSection').classList.add('hidden');
-                document.getElementById('cabinetSection').classList.remove('hidden');
-                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
-                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
+            if (!currentUser) { hidePlaceholder(); return; }
+
+            // Сразу показываем профиль из localStorage, не дожидаясь сети
+            hidePlaceholder();
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('cabinetSection').classList.remove('hidden');
+            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
+            document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
+
+            // Фоновая синхронизация пользователя
             try {
                 const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
                 if (freshUsers.length > 0) {
@@ -321,8 +342,11 @@
             }
         }
 
-        if (currentUser) renderCabinet();
+        if (currentUser) {
+            renderCabinet();
+        } else {
+            hidePlaceholder();
+        }
     </script>
 </body>
 </html>
-
