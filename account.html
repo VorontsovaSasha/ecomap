@@ -11,6 +11,15 @@
         document.write('<link rel="stylesheet" href="' + fontUrl + '">');
     </script>
     <link rel="stylesheet" href="style.css">
+    <script>
+        if (localStorage.getItem('ecoCurrentUser')) {
+            document.documentElement.classList.add('has-user');
+        }
+    </script>
+    <style>
+        html.has-user #authSection { display: none !important; }
+        html:not(.has-user) #cabinetSection { display: none !important; }
+    </style>
 </head>
 <body class="account-page">
     <header class="header">
@@ -117,7 +126,8 @@
                             lat: o.lat,
                             lng: o.lng,
                             status: o.status || 'Проверено',
-                            description: o.description || ''
+                            description: o.description || '',
+                            author_email: currentUser ? currentUser.email : ADMIN_EMAIL,
                         };
                     });
                     try {
@@ -253,6 +263,10 @@
 
         async function renderCabinet() {
             if (!currentUser) return;
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('cabinetSection').classList.remove('hidden');
+                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
+                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
             try {
                 const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
                 if (freshUsers.length > 0) {
@@ -261,11 +275,6 @@
                     localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
                 }
             } catch (e) {}
-
-            document.getElementById('authSection').classList.add('hidden');
-            document.getElementById('cabinetSection').classList.remove('hidden');
-            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
-            document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
 
             const isAdmin = currentUser.role === 'admin' || currentUser.email.trim().toLowerCase() === ADMIN_EMAIL;
             const roleBadge = document.getElementById('roleBadge');
