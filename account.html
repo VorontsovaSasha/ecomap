@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
 
     <script>
         var fontUrl = 'https://' + 'fonts.googleapis.' + 'com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
@@ -33,7 +33,7 @@
     </header>
 
     <div class="account-container">
-        <div id="loadingPlaceholder" style="text-align:center;padding:80px 20px;color:#2e7d32;font-size:18px;">
+        <div id="loadingPlaceholder" style="text-align:center;padding:80px 20px;color:#2e7d32;font-size:18px;display:none;">
             Загрузка личного кабинета...
         </div>
 
@@ -46,14 +46,14 @@
             <form id="loginForm">
                 <input type="email" id="loginEmail" placeholder="Email" required>
                 <input type="password" id="loginPassword" placeholder="Пароль" required>
-                <button type="submit" class="btn-submit">Войти</button>
+                <button type="submit" class="btn-submit" id="loginSubmitBtn">Войти</button>
                 <div class="auth-link-row"><a href="#" id="forgotPasswordLink" class="auth-link">Забыли пароль?</a></div>
             </form>
             <form id="registerForm" class="hidden">
                 <input type="text" id="regName" placeholder="Ваше имя" required>
                 <input type="email" id="regEmail" placeholder="Email" required>
                 <input type="password" id="regPassword" placeholder="Пароль (от 4 символов)" minlength="4" required>
-                <button type="submit" class="btn-submit">Зарегистрироваться</button>
+                <button type="submit" class="btn-submit" id="regSubmitBtn">Зарегистрироваться</button>
             </form>
             <form id="resetForm" class="hidden">
                 <p class="hint" style="margin-bottom:5px;">Введите Email и новый пароль:</p>
@@ -72,19 +72,19 @@
             <p id="userEmailDisplay" class="hint"></p>
             <div id="adminPendingPanel" class="cabinet-section hidden" style="background:#fff8e1;border-color:#ffe082;">
                 <h4 style="color:#e65100;">📩 Новые заявки от пользователей на проверку</h4>
-                <div id="adminPendingList" class="scroll-list"></div>
+                <div id="adminPendingList" class="scroll-list"><p class="hint">Загрузка заявок...</p></div>
             </div>
             <div id="adminAllPanel" class="cabinet-section hidden">
                 <h4>🛡️ Все опубликованные объекты на карте</h4>
-                <div id="adminObjectsList" class="scroll-list"></div>
+                <div id="adminObjectsList" class="scroll-list"><p class="hint">Загрузка объектов...</p></div>
             </div>
             <div class="cabinet-section">
                 <h4>❤️ Избранные пункты и тропы</h4>
-                <div id="favoritesList" class="scroll-list"></div>
+                <div id="favoritesList" class="scroll-list"><p class="hint">Загрузка избранного...</p></div>
             </div>
             <div id="userRequestsSection" class="cabinet-section">
                 <h4>📍 Мои заявки на добавление объектов</h4>
-                <div id="userObjectsList" class="scroll-list"></div>
+                <div id="userObjectsList" class="scroll-list"><p class="hint">Загрузка заявок...</p></div>
             </div>
             <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
         </div>
@@ -98,16 +98,29 @@
 
         async function sbFetch(path, options) {
             options = options || {};
+            const controller = new AbortController();
+            const timeoutId = setTimeout(function () { controller.abort(); }, 6000);
+
             const headers = Object.assign({
                 'apikey': SUPABASE_KEY,
                 'Authorization': 'Bearer ' + SUPABASE_KEY,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
             }, options.headers || {});
-            const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
-            if (!res.ok) throw new Error(await res.text());
-            const text = await res.text();
-            return text ? JSON.parse(text) : new Array();
+
+            try {
+                const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, {
+                    headers: headers,
+                    signal: controller.signal
+                }));
+                clearTimeout(timeoutId);
+                if (!res.ok) throw new Error(await res.text());
+                const text = await res.text();
+                return text ? JSON.parse(text) : new Array();
+            } catch (err) {
+                clearTimeout(timeoutId);
+                throw err;
+            }
         }
 
         function getCatLabel(cat) {
@@ -123,39 +136,20 @@
             if (ph) ph.style.display = 'none';
         }
 
+        function checkIsAdmin(user) {
+            if (!user) return false;
+            return user.role === 'admin' || (user.email || '').trim().toLowerCase() === ADMIN_EMAIL;
+        }
+
         async function ensureCloudObjects() {
             const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
             try {
                 let dbObjects = await sbFetch('eco_objects?select=*&order=id.desc');
                 const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
-
-                if (missingBase.length > 0) {
-                    const addPayload = missingBase.map(function (o) {
-                        return {
-                            name: o.name,
-                            category: o.category,
-                            address: o.address,
-                            length: o.length || null,
-                            lat: o.lat,
-                            lng: o.lng,
-                            status: o.status || 'Проверено',
-                            description: o.description || '',
-                            author_email: currentUser ? currentUser.email : ADMIN_EMAIL
-                        };
-                    });
-                    try {
-                        const added = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(addPayload) });
-                        if (Array.isArray(added) && added.length > 0) {
-                            return dbObjects.concat(added);
-                        }
-                    } catch (insertErr) {
-                        console.warn('Не удалось записать базовые точки в облако:', insertErr);
-                    }
-                }
                 return dbObjects.concat(missingBase);
             } catch (e) {
-                console.error('Ошибка загрузки из Supabase:', e);
+                console.warn('Используются локальные данные:', e);
                 return baseList;
             }
         }
@@ -176,54 +170,93 @@
         document.getElementById('forgotPasswordLink').onclick = function (e) { e.preventDefault(); loginForm.classList.add('hidden'); registerForm.classList.add('hidden'); resetForm.classList.remove('hidden'); clearError(); };
         document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
 
+        // Мгновенная отрисовка шапки профиля и роли без ожидания сети
+        function applyUserHeaderInstant(user) {
+            if (!user) return;
+            const isAdmin = checkIsAdmin(user);
+            if (isAdmin && user.role !== 'admin') {
+                user.role = 'admin';
+                localStorage.setItem('ecoCurrentUser', JSON.stringify(user));
+            }
+
+            hidePlaceholder();
+            document.documentElement.classList.add('has-user');
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('cabinetSection').classList.remove('hidden');
+            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + user.name + '!';
+            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + user.name + '!';
+            document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + user.email;
+
+            const roleBadge = document.getElementById('roleBadge');
+            roleBadge.textContent = isAdmin ? '🛡️ Администратор' : '👤 Пользователь';
+            roleBadge.className = isAdmin ? 'role-badge role-admin' : 'role-badge role-user';
+
+            document.getElementById('adminPendingPanel').classList.toggle('hidden', !isAdmin);
+            document.getElementById('adminAllPanel').classList.toggle('hidden', !isAdmin);
+            document.getElementById('userRequestsSection').classList.toggle('hidden', isAdmin);
+        }
+
         loginForm.addEventListener('submit', async function (e) {
             e.preventDefault();
             clearError();
+            const btn = document.getElementById('loginSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = 'Входим...';
+
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
+
             try {
                 let users = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
                 if (users.length === 0 && email === ADMIN_EMAIL && password === 'admin123') {
                     users = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: new Array() }) });
                 }
                 const found = users.at(0);
-                if (!found || found.password !== password) { showError('Неверный email или пароль.'); return; }
-                if (found.email === ADMIN_EMAIL) found.role = 'admin';
+                if (!found || found.password !== password) {
+                    showError('Неверный email или пароль.');
+                    return;
+                }
+                if (found.email.trim().toLowerCase() === ADMIN_EMAIL) found.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(found));
                 currentUser = found;
-                document.getElementById('authSection').classList.add('hidden');
-                document.getElementById('cabinetSection').classList.remove('hidden');
-                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
-                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
-                document.getElementById('loadingPlaceholder').style.display = 'none';
-                document.documentElement.classList.add('has-user');
+                applyUserHeaderInstant(currentUser);
                 renderCabinet();
             } catch (err) {
-                showError('Ошибка базы данных: ' + err.message);
+                showError('Сервер долго отвечает, попробуйте ещё раз.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Войти';
             }
         });
 
         registerForm.addEventListener('submit', async function (e) {
             e.preventDefault();
             clearError();
+            const btn = document.getElementById('regSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = 'Регистрация...';
+
             const name = document.getElementById('regName').value.trim();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
             const password = document.getElementById('regPassword').value;
+
             try {
                 const existing = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
-                if (existing.length > 0) { showError('Пользователь с таким email уже зарегистрирован.'); return; }
+                if (existing.length > 0) {
+                    showError('Пользователь с таким email уже зарегистрирован.');
+                    return;
+                }
                 const role = (email === ADMIN_EMAIL) ? 'admin' : 'user';
                 const created = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify({ name: name, email: email, password: password, role: role, favorites: new Array() }) });
                 currentUser = created.at(0);
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
-                document.documentElement.classList.add('has-user');
-                document.getElementById('cabinetSection').classList.remove('hidden');
-                document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
-                document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
-                document.getElementById('loadingPlaceholder').style.display = 'none';
+                applyUserHeaderInstant(currentUser);
                 renderCabinet();
             } catch (err) {
                 showError('Ошибка регистрации: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Зарегистрироваться';
             }
         });
 
@@ -255,10 +288,12 @@
 
         window.removeFavorite = async function (objId) {
             const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
-            await sbFetch('eco_users?id=eq.' + currentUser.id, { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
             currentUser.favorites = favs;
             localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
             renderCabinet();
+            try {
+                await sbFetch('eco_users?id=eq.' + currentUser.id, { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
+            } catch (e) {}
         };
 
         window.approveObject = async function (objId) {
@@ -286,37 +321,12 @@
             }
         };
 
-        async function renderCabinet() {
-            if (!currentUser) { hidePlaceholder(); return; }
-
-            // Сразу показываем профиль из localStorage, не дожидаясь сети
-            hidePlaceholder();
-            document.getElementById('authSection').classList.add('hidden');
-            document.getElementById('cabinetSection').classList.remove('hidden');
-            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + currentUser.name + '!';
-            document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + currentUser.email;
-
-            // Фоновая синхронизация пользователя
-            try {
-                const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
-                if (freshUsers.length > 0) {
-                    currentUser = freshUsers.at(0);
-                    if (currentUser.email === ADMIN_EMAIL) currentUser.role = 'admin';
-                    localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
-                }
-            } catch (e) {}
-
-            const isAdmin = currentUser.role === 'admin' || currentUser.email.trim().toLowerCase() === ADMIN_EMAIL;
-            const roleBadge = document.getElementById('roleBadge');
-            roleBadge.textContent = isAdmin ? '🛡️ Администратор' : '👤 Пользователь';
-            roleBadge.className = isAdmin ? 'role-badge role-admin' : 'role-badge role-user';
-            document.getElementById('adminPendingPanel').classList.toggle('hidden', !isAdmin);
-            document.getElementById('adminAllPanel').classList.toggle('hidden', !isAdmin);
-            document.getElementById('userRequestsSection').classList.toggle('hidden', isAdmin);
-
-            const objects = await ensureCloudObjects();
+        function renderListsWithObjects(objects) {
+            if (!currentUser) return;
+            const isAdmin = checkIsAdmin(currentUser);
             const userFavIds = currentUser.favorites || new Array();
             const favObjects = objects.filter(function (o) { return userFavIds.includes(o.id); });
+
             document.getElementById('favoritesList').innerHTML = favObjects.length === 0
                 ? '<p class="hint">У вас пока нет избранных объектов.</p>'
                 : favObjects.map(function (obj) {
@@ -341,7 +351,7 @@
                     ? '<p class="hint">Новых заявок от пользователей пока нет.</p>'
                     : pendingObjects.map(function (obj) {
                         const authorInfo = obj.author_name ? obj.author_name + ' (' + obj.author_email + ')' : 'Пользователь';
-                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">👤 От: ' + authorInfo + '</div><div class="hint">' + (obj.description || '') + '</div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✅ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">❌ Отклонить</button></div></div>';
+                                                return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">👤 От: ' + authorInfo + '</div><div class="hint">' + (obj.description || '') + '</div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✅ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">❌ Отклонить</button></div></div>';
                     }).join('');
 
                 const activeObjects = objects.filter(function (o) { return o.status !== 'На проверке' && o.status !== 'Отклонено'; });
@@ -351,11 +361,46 @@
             }
         }
 
+        async function renderCabinet() {
+            currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+            if (!currentUser) {
+                hidePlaceholder();
+                document.documentElement.classList.remove('has-user');
+                document.getElementById('cabinetSection').classList.add('hidden');
+                document.getElementById('authSection').classList.remove('hidden');
+                return;
+            }
+
+            // 1. Мгновенно рисуем профиль, роль админа и базовые списки из localStorage / data.js
+            applyUserHeaderInstant(currentUser);
+            if (typeof initialEcoObjects !== 'undefined') {
+                renderListsWithObjects(initialEcoObjects);
+            }
+
+            // 2. В фоне подгружаем свежие данные из Supabase
+            try {
+                const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
+                if (freshUsers.length > 0) {
+                    currentUser = freshUsers.at(0);
+                    if (checkIsAdmin(currentUser)) currentUser.role = 'admin';
+                    localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+                    applyUserHeaderInstant(currentUser);
+                }
+            } catch (e) {}
+
+            const objects = await ensureCloudObjects();
+            renderListsWithObjects(objects);
+        }
+
+        // Запуск при открытии и при возврате с карты кнопкой «Назад»
         if (currentUser) {
             renderCabinet();
         } else {
             hidePlaceholder();
         }
+        window.addEventListener('pageshow', renderCabinet);
     </script>
 </body>
 </html>
+
+
