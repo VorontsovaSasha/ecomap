@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+
     <script>
         var fontUrl = 'https://' + 'fonts.googleapis.' + 'com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
         document.write('<link rel="stylesheet" href="' + fontUrl + '">');
@@ -87,7 +88,8 @@
             <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
         </div>
     </div>
-        <script src="data.js"></script>
+
+    <script src="data.js"></script>
     <script>
         const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_iIlWLW5C4sW_uzuu_byj-A_KrB3OkSm';
@@ -121,7 +123,6 @@
             }
         }
 
-        // Локальный кэш пользователей для мгновенного входа без ожидания Supabase
         function getCachedUsers() {
             try { return JSON.parse(localStorage.getItem('ecoUsersCache')) || []; } catch (e) { return []; }
         }
@@ -152,16 +153,21 @@
 
         async function ensureCloudObjects() {
             const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
+            const cached = localStorage.getItem('ecoObjectsCache');
+            const cachedList = cached ? JSON.parse(cached) : [];
+
             try {
                 let dbObjects = await sbFetch('eco_objects?select=*&order=id.desc');
-                const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
-                const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
-                localStorage.setItem('ecoObjectsCache', JSON.stringify(dbObjects.concat(missingBase)));
-                return dbObjects.concat(missingBase);
-            } catch (e) {
-                localStorage.setItem('ecoObjectsCache', JSON.stringify(baseList));
-                return baseList;
-            }
+                if (Array.isArray(dbObjects) && dbObjects.length > 0) {
+                    const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
+                    const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
+                    const merged = dbObjects.concat(missingBase);
+                    localStorage.setItem('ecoObjectsCache', JSON.stringify(merged));
+                    return merged;
+                }
+            } catch (e) {}
+
+            return cachedList.length > 0 ? cachedList : baseList;
         }
 
         let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
@@ -178,7 +184,7 @@
         tabLogin.onclick = function () { tabLogin.classList.add('active'); tabRegister.classList.remove('active'); loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError(); };
         tabRegister.onclick = function () { tabRegister.classList.add('active'); tabLogin.classList.remove('active'); registerForm.classList.remove('hidden'); loginForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError(); };
         document.getElementById('forgotPasswordLink').onclick = function (e) { e.preventDefault(); loginForm.classList.add('hidden'); registerForm.classList.add('hidden'); resetForm.classList.remove('hidden'); clearError(); };
-        document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
+                document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
 
         function applyUserHeaderInstant(user) {
             if (!user) return;
@@ -213,10 +219,9 @@
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
 
-            // 1. Мгновенный вход для админа
             if (email === ADMIN_EMAIL && password === 'admin123') {
                 const cachedAdmin = getCachedUsers().find(function (u) { return u.email.toLowerCase() === ADMIN_EMAIL; });
-                const adminObj = cachedAdmin || { name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: [] };
+                const adminObj = cachedAdmin || { name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: new Array() };
                 adminObj.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(adminObj));
                 currentUser = adminObj;
@@ -225,7 +230,6 @@
                 return;
             }
 
-            // 2. Мгновенный вход из локального кэша (если этот аккаунт уже входил на этом ПК)
             const cachedUser = getCachedUsers().find(function (u) { return u.email.toLowerCase() === email && u.password === password; });
             if (cachedUser) {
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(cachedUser));
@@ -235,7 +239,6 @@
                 return;
             }
 
-            // 3. Если аккаунт новый для этого устройства — запрашиваем в Supabase
             btn.disabled = true;
             btn.textContent = 'Входим...';
 
@@ -327,39 +330,59 @@
             loginForm.reset(); registerForm.reset(); resetForm.reset();
         };
 
-        window.removeFavorite = async function (objId) {
+        function updateLocalObjectCache(objId, newStatus, isDelete) {
+            const cached = localStorage.getItem('ecoObjectsCache');
+            if (!cached) return;
+            let list = JSON.parse(cached);
+            if (isDelete) {
+                list = list.filter(function (o) { return o.id !== objId; });
+            } else {
+                list = list.map(function (o) {
+                    if (o.id === objId) o.status = newStatus;
+                    return o;
+                });
+            }
+            localStorage.setItem('ecoObjectsCache', JSON.stringify(list));
+        }
+
+        window.removeFavorite = function (objId) {
             const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
             currentUser.favorites = favs;
             localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
             saveUserToCache(currentUser);
             renderCabinet();
-            try {
-                await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
-            } catch (e) {}
+            sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: favs }) }).catch(function () {});
         };
 
-        window.approveObject = async function (objId) {
-            await sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Проверено' }) });
+        window.approveObject = function (objId) {
+            updateLocalObjectCache(objId, 'Проверено', false);
             renderCabinet();
+            sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Проверено' }) }).catch(function () {});
         };
 
-        window.rejectObject = async function (objId) {
+        window.rejectObject = function (objId) {
             if (!confirm('Отклонить эту заявку?')) return;
-            await sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Отклонено' }) });
+            updateLocalObjectCache(objId, 'Отклонено', false);
             renderCabinet();
+            sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Отклонено' }) }).catch(function () {});
         };
 
-        window.deleteObject = async function (objId) {
+        window.deleteObject = function (objId) {
             if (!confirm('Удалить запись с карты?')) return;
-            await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' });
+            updateLocalObjectCache(objId, null, true);
             renderCabinet();
+            sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }).catch(function () {});
         };
 
-        window.swipeDeleteObject = function (objId, btnElement) {
+                window.swipeDeleteObject = function (objId, btnElement) {
             const card = btnElement.closest('.rejected-item');
             if (card) {
                 card.classList.add('swiping-out');
-                setTimeout(async function () { await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }); renderCabinet(); }, 340);
+                setTimeout(function () {
+                    updateLocalObjectCache(objId, null, true);
+                    renderCabinet();
+                    sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }).catch(function () {});
+                }, 340);
             }
         };
 
@@ -416,9 +439,10 @@
 
             const requestedEmail = currentUser.email;
             applyUserHeaderInstant(currentUser);
-            if (typeof initialEcoObjects !== 'undefined') {
-                renderListsWithObjects(initialEcoObjects);
-            }
+
+            const cached = localStorage.getItem('ecoObjectsCache');
+            const initialList = cached ? JSON.parse(cached) : (typeof initialEcoObjects !== 'undefined' ? initialEcoObjects : new Array());
+            renderListsWithObjects(initialList);
 
             try {
                 const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(requestedEmail));
@@ -433,16 +457,6 @@
                 }
             } catch (e) {}
 
-    (function showFavoritesFast() {
-    const localObjects = (typeof initialEcoObjects !== 'undefined') ? initialEcoObjects : [];
-    const userFavIds = currentUser.favorites || [];
-    const favObjects = localObjects.filter(function (o) { return userFavIds.includes(o.id); });
-    document.getElementById('favoritesList').innerHTML = favObjects.length === 0
-        ? '<p class="hint">У вас пока нет избранных объектов.</p>'
-        : favObjects.map(function (obj) {
-            return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div></div><button class="btn-delete" onclick="removeFavorite(' + obj.id + ')">Убрать</button></div>';
-        }).join('');
-})();
             const objects = await ensureCloudObjects();
             const latestUserAfterObjects = JSON.parse(localStorage.getItem('ecoCurrentUser'));
             if (!latestUserAfterObjects || latestUserAfterObjects.email.toLowerCase() !== requestedEmail.toLowerCase()) return;
@@ -458,3 +472,5 @@
     </script>
 </body>
 </html>
+
+
