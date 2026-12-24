@@ -8,12 +8,12 @@ async function sbFetch(path, options) {
         'apikey': SUPABASE_KEY,
         'Authorization': 'Bearer ' + SUPABASE_KEY,
         'Content-Type': 'application/json',
-        'Prefer': 'return=representation'
+        'Prefer': options.method === 'POST' ? 'return=minimal' : 'return=representation'
     }, options.headers || {});
     const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
     if (!res.ok) throw new Error(await res.text());
     const text = await res.text();
-    return text ? JSON.parse(text) : new Array();
+    return text ? JSON.parse(text) : [];
 }
 
 const filyBounds = L.latLngBounds(L.latLng(55.7000, 37.3800), L.latLng(55.8100, 37.5800));
