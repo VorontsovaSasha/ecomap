@@ -308,6 +308,9 @@ map.on('click', function (e) {
 
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
+        const submitBtn = addForm.querySelector('button[type="submit"]');
+    if (submitBtn.disabled) return;
+    submitBtn.disabled = true;
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
     if (!selectedCoords || !currentUser) return;
 
@@ -335,9 +338,11 @@ addForm.addEventListener('submit', async function (e) {
         addForm.reset();
         if (objLengthInput) objLengthInput.classList.add('hidden');
         modal.classList.add('hidden');
-        disablePickMode();
+                disablePickMode();
+        submitBtn.disabled = false;
         alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
     } catch (err) {
+        submitBtn.disabled = false;
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
