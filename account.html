@@ -156,8 +156,10 @@
                 let dbObjects = await sbFetch('eco_objects?select=*&order=id.desc');
                 const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
+                localStorage.setItem('ecoObjectsCache', JSON.stringify(dbObjects.concat(missingBase)));
                 return dbObjects.concat(missingBase);
             } catch (e) {
+                localStorage.setItem('ecoObjectsCache', JSON.stringify(baseList));
                 return baseList;
             }
         }
