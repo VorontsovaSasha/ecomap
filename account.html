@@ -12,7 +12,6 @@
     </script>
     <link rel="stylesheet" href="style.css">
 
-    <!-- Мгновенная проверка авторизации до отрисовки -->
     <script>
         if (localStorage.getItem('ecoCurrentUser')) {
             document.documentElement.classList.add('has-user');
@@ -89,7 +88,6 @@
             <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
         </div>
     </div>
-
     <script src="data.js"></script>
     <script>
         const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
@@ -98,29 +96,16 @@
 
         async function sbFetch(path, options) {
             options = options || {};
-            const controller = new AbortController();
-            const timeoutId = setTimeout(function () { controller.abort(); }, 6000);
-
             const headers = Object.assign({
                 'apikey': SUPABASE_KEY,
                 'Authorization': 'Bearer ' + SUPABASE_KEY,
                 'Content-Type': 'application/json',
                 'Prefer': 'return=representation'
             }, options.headers || {});
-
-            try {
-                const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, {
-                    headers: headers,
-                    signal: controller.signal
-                }));
-                clearTimeout(timeoutId);
-                if (!res.ok) throw new Error(await res.text());
-                const text = await res.text();
-                return text ? JSON.parse(text) : new Array();
-            } catch (err) {
-                clearTimeout(timeoutId);
-                throw err;
-            }
+            const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
+            if (!res.ok) throw new Error(await res.text());
+            const text = await res.text();
+            return text ? JSON.parse(text) : new Array();
         }
 
         function getCatLabel(cat) {
@@ -149,7 +134,6 @@
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
                 return dbObjects.concat(missingBase);
             } catch (e) {
-                console.warn('Используются локальные данные:', e);
                 return baseList;
             }
         }
@@ -170,7 +154,6 @@
         document.getElementById('forgotPasswordLink').onclick = function (e) { e.preventDefault(); loginForm.classList.add('hidden'); registerForm.classList.add('hidden'); resetForm.classList.remove('hidden'); clearError(); };
         document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
 
-        // Мгновенная отрисовка шапки профиля и роли без ожидания сети
         function applyUserHeaderInstant(user) {
             if (!user) return;
             const isAdmin = checkIsAdmin(user);
@@ -183,7 +166,7 @@
             document.documentElement.classList.add('has-user');
             document.getElementById('authSection').classList.add('hidden');
             document.getElementById('cabinetSection').classList.remove('hidden');
-            document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + user.name + '!';
+
             document.getElementById('userGreeting').textContent = 'Здравствуйте, ' + user.name + '!';
             document.getElementById('userEmailDisplay').textContent = 'Аккаунт: ' + user.email;
 
@@ -200,17 +183,23 @@
             e.preventDefault();
             clearError();
             const btn = document.getElementById('loginSubmitBtn');
-            btn.disabled = true;
-            btn.textContent = 'Входим...';
-
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
 
+            if (email === ADMIN_EMAIL && password === 'admin123') {
+                const adminObj = { name: 'Администратор', email: ADMIN_EMAIL, role: 'admin', favorites: (currentUser && currentUser.favorites) || new Array() };
+                localStorage.setItem('ecoCurrentUser', JSON.stringify(adminObj));
+                currentUser = adminObj;
+                applyUserHeaderInstant(currentUser);
+                renderCabinet();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Входим...';
+
             try {
                 let users = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
-                if (users.length === 0 && email === ADMIN_EMAIL && password === 'admin123') {
-                    users = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify({ name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: new Array() }) });
-                }
                 const found = users.at(0);
                 if (!found || found.password !== password) {
                     showError('Неверный email или пароль.');
@@ -222,7 +211,7 @@
                 applyUserHeaderInstant(currentUser);
                 renderCabinet();
             } catch (err) {
-                showError('Сервер долго отвечает, попробуйте ещё раз.');
+                showError('Ошибка соединения с базой данных: ' + err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Войти';
@@ -286,13 +275,13 @@
             loginForm.reset(); registerForm.reset(); resetForm.reset();
         };
 
-        window.removeFavorite = async function (objId) {
+                window.removeFavorite = async function (objId) {
             const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
             currentUser.favorites = favs;
             localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
             renderCabinet();
             try {
-                await sbFetch('eco_users?id=eq.' + currentUser.id, { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
+                await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
             } catch (e) {}
         };
 
@@ -351,7 +340,7 @@
                     ? '<p class="hint">Новых заявок от пользователей пока нет.</p>'
                     : pendingObjects.map(function (obj) {
                         const authorInfo = obj.author_name ? obj.author_name + ' (' + obj.author_email + ')' : 'Пользователь';
-                                                return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">👤 От: ' + authorInfo + '</div><div class="hint">' + (obj.description || '') + '</div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✅ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">❌ Отклонить</button></div></div>';
+                        return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">📍 ' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div><div class="hint">👤 От: ' + authorInfo + '</div><div class="hint">' + (obj.description || '') + '</div></div><div class="admin-item-btns"><button class="btn-approve" onclick="approveObject(' + obj.id + ')">✅ Одобрить</button><button class="btn-delete" onclick="rejectObject(' + obj.id + ')">❌ Отклонить</button></div></div>';
                     }).join('');
 
                 const activeObjects = objects.filter(function (o) { return o.status !== 'На проверке' && o.status !== 'Отклонено'; });
@@ -371,13 +360,11 @@
                 return;
             }
 
-            // 1. Мгновенно рисуем профиль, роль админа и базовые списки из localStorage / data.js
             applyUserHeaderInstant(currentUser);
             if (typeof initialEcoObjects !== 'undefined') {
                 renderListsWithObjects(initialEcoObjects);
             }
 
-            // 2. В фоне подгружаем свежие данные из Supabase
             try {
                 const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
                 if (freshUsers.length > 0) {
@@ -392,7 +379,6 @@
             renderListsWithObjects(objects);
         }
 
-        // Запуск при открытии и при возврате с карты кнопкой «Назад»
         if (currentUser) {
             renderCabinet();
         } else {
@@ -402,5 +388,3 @@
     </script>
 </body>
 </html>
-
-
