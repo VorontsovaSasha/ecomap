@@ -65,11 +65,10 @@ function hideTrailPath() {
     activeTrailId = null;
 }
 
-/* ====== ВСТРОЕННЫЙ АЛГОРИТМ ИЗГИБА ЛИНИЙ (КРИВАЯ БЕЗЬЕ) ====== */
 function createCurvedPath(coords) {
     if (!coords || coords.length < 3) return coords;
     let result = [];
-    let steps = 15; 
+    let steps = 15;
     for (let i = 0; i < coords.length - 1; i++) {
         let p0 = coords[Math.max(0, i - 1)];
         let p1 = coords[i];
@@ -113,7 +112,7 @@ function showTrailPath(obj) {
         lineCap: 'round',
         interactive: false
     });
-    
+
     const line = L.polyline(curvedCoords, {
         color: '#2e7d32',
         weight: 3.5,
@@ -378,5 +377,4 @@ addForm.addEventListener('submit', async function (e) {
         submitBtn.disabled = false;
         alert('Не удалось сохранить объект: ' + err.message);
     }
-});
 });
