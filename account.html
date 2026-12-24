@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+
     <script>
         var fontUrl = 'https://' + 'fonts.googleapis.' + 'com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
         document.write('<link rel="stylesheet" href="' + fontUrl + '">');
@@ -183,7 +184,7 @@
         tabLogin.onclick = function () { tabLogin.classList.add('active'); tabRegister.classList.remove('active'); loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError(); };
         tabRegister.onclick = function () { tabRegister.classList.add('active'); tabLogin.classList.remove('active'); registerForm.classList.remove('hidden'); loginForm.classList.add('hidden'); resetForm.classList.add('hidden'); clearError(); };
         document.getElementById('forgotPasswordLink').onclick = function (e) { e.preventDefault(); loginForm.classList.add('hidden'); registerForm.classList.add('hidden'); resetForm.classList.remove('hidden'); clearError(); };
-                document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
+        document.getElementById('backToLoginLink').onclick = function (e) { e.preventDefault(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden'); clearError(); };
 
         function applyUserHeaderInstant(user) {
             if (!user) return;
@@ -344,42 +345,47 @@
             localStorage.setItem('ecoObjectsCache', JSON.stringify(list));
         }
 
+        function renderNowFromCache() {
+            const cached = JSON.parse(localStorage.getItem('ecoObjectsCache') || '[]');
+            renderListsWithObjects(cached);
+        }
+
         window.removeFavorite = function (objId) {
             const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
             currentUser.favorites = favs;
             localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
             saveUserToCache(currentUser);
-            renderCabinet();
+            renderNowFromCache();
             sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: favs }) }).catch(function () {});
         };
 
         window.approveObject = function (objId) {
             updateLocalObjectCache(objId, 'Проверено', false);
-            renderCabinet();
+            renderNowFromCache();
             sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Проверено' }) }).catch(function () {});
         };
 
         window.rejectObject = function (objId) {
             if (!confirm('Отклонить эту заявку?')) return;
             updateLocalObjectCache(objId, 'Отклонено', false);
-            renderCabinet();
+            renderNowFromCache();
             sbFetch('eco_objects?id=eq.' + objId, { method: 'PATCH', body: JSON.stringify({ status: 'Отклонено' }) }).catch(function () {});
         };
 
         window.deleteObject = function (objId) {
             if (!confirm('Удалить запись с карты?')) return;
             updateLocalObjectCache(objId, null, true);
-            renderCabinet();
+            renderNowFromCache();
             sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }).catch(function () {});
         };
 
-                window.swipeDeleteObject = function (objId, btnElement) {
+        window.swipeDeleteObject = function (objId, btnElement) {
             const card = btnElement.closest('.rejected-item');
             if (card) {
                 card.classList.add('swiping-out');
                 setTimeout(function () {
                     updateLocalObjectCache(objId, null, true);
-                    renderCabinet();
+                    renderNowFromCache();
                     sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }).catch(function () {});
                 }, 340);
             }
@@ -471,5 +477,3 @@
     </script>
 </body>
 </html>
-
-
