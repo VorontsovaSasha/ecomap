@@ -186,6 +186,7 @@ async function loadCloudObjects() {
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
                 ecoObjects = missingBase.concat(dbObjects);
             }
+            localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
             renderMarkers(currentFilter);
         }
     } catch (e) {
@@ -336,8 +337,12 @@ map.on('click', function (e) {
 
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
+    const submitBtn = addForm.querySelector('button[type="submit"]');
+    if (submitBtn.disabled) return;
+    submitBtn.disabled = true;
+
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
-    if (!selectedCoords || !currentUser) return;
+    if (!selectedCoords || !currentUser) { submitBtn.disabled = false; return; }
 
     const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
     const category = document.getElementById('objCategory').value;
@@ -367,8 +372,10 @@ addForm.addEventListener('submit', async function (e) {
         if (objLengthInput) objLengthInput.classList.add('hidden');
         modal.classList.add('hidden');
         disablePickMode();
+        submitBtn.disabled = false;
         alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
     } catch (err) {
+        submitBtn.disabled = false;
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
@@ -384,27 +391,21 @@ map.pm.addControls({
     drawRectangle: false,
     drawCircleMarker: false,
     drawText: false,
-    drawPolyline: true,  // Рисование по точкам
-    drawFreehand: false, // Отключаем "от руки"
-    editMode: true,      // Редактирование
+    drawPolyline: true,
+    drawFreehand: false,
+    editMode: true,
     dragMode: false,
     cutPolygon: false,
-    removalMode: true,   // Удаление
+    removalMode: true
 });
 
-// Когда вы нарисуете линию по точкам и завершите (двойной клик), сработает этот код:
 map.on('pm:create', function(e) {
     const layer = e.layer;
     const latlngs = layer.getLatLngs();
-    
-    // Формируем массив координат
     const coordsArray = latlngs.map(function(pt) { 
         return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
-    
-    // Выводим координаты в консоль браузера
     console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
     console.log(JSON.stringify(coordsArray));
-    
     alert("Линия нарисована! Координаты выведены в консоль (F12).");
 });
