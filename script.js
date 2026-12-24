@@ -379,33 +379,3 @@ addForm.addEventListener('submit', async function (e) {
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
-
-/* =========================================
-   СТАНДАРТНЫЕ ИНСТРУМЕНТЫ РИСОВАНИЯ (Geoman)
-   ========================================= */
-map.pm.addControls({
-    position: 'topleft',
-    drawMarker: false,
-    drawCircle: false,
-    drawPolygon: false,
-    drawRectangle: false,
-    drawCircleMarker: false,
-    drawText: false,
-    drawPolyline: true,
-    drawFreehand: false,
-    editMode: true,
-    dragMode: false,
-    cutPolygon: false,
-    removalMode: true
-});
-
-map.on('pm:create', function(e) {
-    const layer = e.layer;
-    const latlngs = layer.getLatLngs();
-    const coordsArray = latlngs.map(function(pt) { 
-        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
-    });
-    console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
-    console.log(JSON.stringify(coordsArray));
-    alert("Линия нарисована! Координаты выведены в консоль (F12).");
-});
