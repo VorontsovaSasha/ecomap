@@ -8,12 +8,12 @@ async function sbFetch(path, options) {
         'apikey': SUPABASE_KEY,
         'Authorization': 'Bearer ' + SUPABASE_KEY,
         'Content-Type': 'application/json',
-        'Prefer': options.method === 'POST' ? 'return=minimal' : 'return=representation'
+        'Prefer': 'return=representation'
     }, options.headers || {});
     const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
     if (!res.ok) throw new Error(await res.text());
     const text = await res.text();
-    return text ? JSON.parse(text) : [];
+    return text ? JSON.parse(text) : new Array();
 }
 
 const filyBounds = L.latLngBounds(L.latLng(55.7000, 37.3800), L.latLng(55.8100, 37.5800));
@@ -33,7 +33,7 @@ L.tileLayer(tileHost, { maxZoom: 18 }).addTo(map);
 setTimeout(function () { map.invalidateSize(); }, 200);
 
 let markersLayer = L.layerGroup().addTo(map);
-let ecoObjects = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : [];
+let ecoObjects = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
 let currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
 let currentFilter = 'all';
 
@@ -44,6 +44,7 @@ const categoryConfig = {
     trails: { name: 'Зелёный маршрут', emoji: '🥾', color: '#2e7d32' }
 };
 
+/* ====== ГЕОМЕТРИЯ ЭКОТРОП ====== */
 const trailPaths = {};
 if (typeof initialEcoObjects !== 'undefined') {
     initialEcoObjects.forEach(function (o) {
@@ -64,12 +65,47 @@ function hideTrailPath() {
     activeTrailId = null;
 }
 
+/* ====== ВСТРОЕННЫЙ АЛГОРИТМ ИЗГИБА ЛИНИЙ (КРИВАЯ БЕЗЬЕ) ====== */
+function createCurvedPath(coords) {
+    if (!coords || coords.length < 3) return coords;
+    let result = [];
+    let steps = 15; 
+    for (let i = 0; i < coords.length - 1; i++) {
+        let p0 = coords[Math.max(0, i - 1)];
+        let p1 = coords[i];
+        let p2 = coords[i + 1];
+        let p3 = coords[Math.min(coords.length - 1, i + 2)];
+
+        for (let j = 0; j < steps; j++) {
+            let t = j / steps;
+            let t2 = t * t;
+            let t3 = t2 * t;
+
+            let lat = 0.5 * ((2 * p1[0]) +
+                (-p0[0] + p2[0]) * t +
+                (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+                (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+
+            let lng = 0.5 * ((2 * p1[1]) +
+                (-p0[1] + p2[1]) * t +
+                (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+                (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+
+            result.push([lat, lng]);
+        }
+    }
+    result.push(coords[coords.length - 1]);
+    return result;
+}
+
 function showTrailPath(obj) {
     const coords = trailPaths[obj.name];
     if (!coords) return;
     hideTrailPath();
 
-    const halo = L.polyline(coords, {
+    const curvedCoords = coords;
+
+    const halo = L.polyline(curvedCoords, {
         color: '#ffffff',
         weight: 7,
         opacity: 0.65,
@@ -78,7 +114,7 @@ function showTrailPath(obj) {
         interactive: false
     });
     
-    const line = L.polyline(coords, {
+    const line = L.polyline(curvedCoords, {
         color: '#2e7d32',
         weight: 3.5,
         opacity: 0.95,
@@ -108,10 +144,6 @@ function updateHeaderUI() {
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
     if (currentUser) {
         const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
-        if (isAdmin && currentUser.role !== 'admin') {
-            currentUser.role = 'admin';
-            localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
-        }
         authBtn.textContent = isAdmin ? '🛡️ ' + currentUser.name : '👤 ' + currentUser.name;
         startAddModeBtn.textContent = isAdmin ? '+ Добавить объект' : '+ Предложить объект';
         startAddModeBtn.classList.remove('hidden');
@@ -127,29 +159,43 @@ updateHeaderUI();
 window.addEventListener('pageshow', updateHeaderUI);
 
 async function loadCloudObjects() {
-    const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : [];
-    const cached = localStorage.getItem('ecoObjectsCache');
-    const cachedList = cached ? JSON.parse(cached) : [];
-
-    ecoObjects = cachedList.length > 0 ? cachedList : baseList.slice();
+    const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
+    ecoObjects = baseList.slice();
     renderMarkers(currentFilter);
 
     try {
         let dbObjects = await sbFetch('eco_objects?select=*&order=id.asc');
-        if (Array.isArray(dbObjects) && dbObjects.length > 0) {
-            const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
-            const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
-            ecoObjects = missingBase.concat(dbObjects);
-            localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
+        if (Array.isArray(dbObjects)) {
+            if (dbObjects.length === 0 && baseList.length > 0) {
+                const payload = baseList.map(function (o) {
+                    return {
+                        name: o.name,
+                        category: o.category,
+                        address: o.address,
+                        length: o.length || null,
+                        lat: o.lat,
+                        lng: o.lng,
+                        status: o.status || 'Проверено',
+                        description: o.description || ''
+                    };
+                });
+                const inserted = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
+                if (Array.isArray(inserted) && inserted.length > 0) ecoObjects = inserted;
+            } else if (dbObjects.length > 0) {
+                const cloudNames = new Set(dbObjects.map(function (item) { return item.name; }));
+                const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
+                ecoObjects = missingBase.concat(dbObjects);
+            }
             renderMarkers(currentFilter);
         }
     } catch (e) {
         console.warn('Используются локальные точки:', e);
     }
 }
-window.toggleFavorite = function (objId) {
+
+window.toggleFavorite = async function (objId) {
     if (!currentUser) return;
-    let userFavs = currentUser.favorites || [];
+    let userFavs = currentUser.favorites || new Array();
     if (userFavs.includes(objId)) {
         userFavs = userFavs.filter(function (id) { return id !== objId; });
     } else {
@@ -158,24 +204,19 @@ window.toggleFavorite = function (objId) {
     currentUser.favorites = userFavs;
     localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
     renderMarkers(currentFilter);
-
-    sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), {
-        method: 'PATCH',
-        body: JSON.stringify({ favorites: userFavs })
-    }).catch(function () {});
+    try {
+        await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: userFavs }) });
+    } catch (e) {}
 };
 
-window.deleteObjectFromMap = function (objId) {
+window.deleteObjectFromMap = async function (objId) {
     if (!currentUser) return;
     const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
     if (!isAdmin || !confirm('Удалить этот объект с карты?')) return;
-
+    try { await sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }); } catch (e) {}
     if (activeTrailId === objId) hideTrailPath();
     ecoObjects = ecoObjects.filter(function (obj) { return obj.id !== objId; });
-    localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
     renderMarkers(currentFilter);
-
-    sbFetch('eco_objects?id=eq.' + objId, { method: 'DELETE' }).catch(function () {});
 };
 
 function createCustomIcon(catInfo) {
@@ -191,7 +232,7 @@ function createCustomIcon(catInfo) {
 function renderMarkers(categoryFilter) {
     currentFilter = categoryFilter || 'all';
     markersLayer.clearLayers();
-    const userFavs = (currentUser && currentUser.favorites) ? currentUser.favorites : [];
+    const userFavs = (currentUser && currentUser.favorites) ? currentUser.favorites : new Array();
     const isAdmin = currentUser && (currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL);
 
     ecoObjects.forEach(function (obj) {
@@ -220,7 +261,7 @@ function renderMarkers(categoryFilter) {
             const lengthHtml = obj.length ? '<div class="popup-text"><b>Протяжённость:</b> ' + obj.length + '</div>' : '';
             const popupContent = '<div class="popup-title">' + obj.name + '</div><span class="popup-badge" style="background:' + info.color + '">' + info.name + '</span><div class="popup-text"><b>Локация:</b> ' + obj.address + '</div>' + lengthHtml + '<div class="popup-text"><b>Статус:</b> ' + (obj.status || 'Проверено') + '</div><div class="popup-text">' + (obj.description || '') + '</div>' + (actionButtonsHtml ? '<div class="popup-actions">' + actionButtonsHtml + '</div>' : '');
 
-            marker.bindPopup(popupContent, { autoPan: true, autoPanPadding: L.point(30, 30), maxWidth: 280, minWidth: 240, autoClose: true, closeOnClick: true });
+            marker.bindPopup(popupContent, { autoPan: true, autoPanPadding: [30, 30], maxWidth: 280, minWidth: 240, autoClose: true, closeOnClick: true });
 
             marker.on('click', function () {
                 if (obj.category === 'trails' && trailPaths[obj.name]) {
@@ -293,7 +334,7 @@ map.on('click', function (e) {
     modal.classList.remove('hidden');
 });
 
-addForm.addEventListener('submit', function (e) {
+addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
     if (!selectedCoords || !currentUser) return;
@@ -315,47 +356,52 @@ addForm.addEventListener('submit', function (e) {
         author_email: currentUser.email
     };
 
-    const newObj = Object.assign({ id: Date.now() }, payload);
-    ecoObjects.push(newObj);
-    localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
-
-    renderMarkers(currentFilter);
-    addForm.reset();
-    if (objLengthInput) objLengthInput.classList.add('hidden');
-    modal.classList.add('hidden');
-    disablePickMode();
-
-    alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
-
-    sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) })
-        .catch(function (err) { console.error('Ошибка фоновой отправки:', err); });
+    try {
+        const created = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
+        if (created && created.length > 0) ecoObjects.push(created.at(0));
+        renderMarkers(currentFilter);
+        addForm.reset();
+        if (objLengthInput) objLengthInput.classList.add('hidden');
+        modal.classList.add('hidden');
+        disablePickMode();
+        alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
+    } catch (err) {
+        alert('Не удалось сохранить объект: ' + err.message);
+    }
 });
 
-if (map.pm) {
-    map.pm.addControls({
-        position: 'topleft',
-        drawMarker: false,
-        drawCircle: false,
-        drawPolygon: false,
-        drawRectangle: false,
-        drawCircleMarker: false,
-        drawText: false,
-        drawPolyline: true,
-        drawFreehand: false,
-        editMode: true,
-        dragMode: false,
-        cutPolygon: false,
-        removalMode: true,
-    });
+/* =========================================
+   СТАНДАРТНЫЕ ИНСТРУМЕНТЫ РИСОВАНИЯ (Geoman)
+   ========================================= */
+map.pm.addControls({
+    position: 'topleft',
+    drawMarker: false,
+    drawCircle: false,
+    drawPolygon: false,
+    drawRectangle: false,
+    drawCircleMarker: false,
+    drawText: false,
+    drawPolyline: true,  // Рисование по точкам
+    drawFreehand: false, // Отключаем "от руки"
+    editMode: true,      // Редактирование
+    dragMode: false,
+    cutPolygon: false,
+    removalMode: true,   // Удаление
+});
 
-    map.on('pm:create', function(e) {
-        const layer = e.layer;
-        const latlngs = layer.getLatLngs();
-        const coordsArray = latlngs.map(function(pt) {
-            return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))];
-        });
-        console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
-        console.log(JSON.stringify(coordsArray));
-        alert("Линия нарисована! Координаты выведены в консоль (F12).");
+// Когда вы нарисуете линию по точкам и завершите (двойной клик), сработает этот код:
+map.on('pm:create', function(e) {
+    const layer = e.layer;
+    const latlngs = layer.getLatLngs();
+    
+    // Формируем массив координат
+    const coordsArray = latlngs.map(function(pt) { 
+        return [Number(pt.lat.toFixed(5)), Number(pt.lng.toFixed(5))]; 
     });
-}
+    
+    // Выводим координаты в консоль браузера
+    console.log("=== КООРДИНАТЫ ДЛЯ data.js ===");
+    console.log(JSON.stringify(coordsArray));
+    
+    alert("Линия нарисована! Координаты выведены в консоль (F12).");
+});
