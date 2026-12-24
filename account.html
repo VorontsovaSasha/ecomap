@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личный кабинет — ЭкоКарта Филёвского парка</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌿</text></svg>">
 
     <script>
         var fontUrl = 'https://' + 'fonts.googleapis.' + 'com/css2?family=Manrope:wght@400;500;600;700;800&display=swap';
@@ -88,7 +88,7 @@
             <button id="logoutBtn" class="btn-logout">Выйти из аккаунта</button>
         </div>
     </div>
-    <script src="data.js"></script>
+        <script src="data.js"></script>
     <script>
         const SUPABASE_URL = 'https://' + 'qcoqommtcutnncovztez' + '.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_iIlWLW5C4sW_uzuu_byj-A_KrB3OkSm';
@@ -96,16 +96,41 @@
 
         async function sbFetch(path, options) {
             options = options || {};
+            const controller = new AbortController();
+            const timeoutId = setTimeout(function () { controller.abort(); }, 7000);
+
             const headers = Object.assign({
                 'apikey': SUPABASE_KEY,
                 'Authorization': 'Bearer ' + SUPABASE_KEY,
                 'Content-Type': 'application/json',
-                'Prefer': 'return=representation'
+                'Prefer': 'return=representation',
+                'Cache-Control': 'no-cache'
             }, options.headers || {});
-            const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({}, options, { headers: headers }));
-            if (!res.ok) throw new Error(await res.text());
-            const text = await res.text();
-            return text ? JSON.parse(text) : new Array();
+
+            try {
+                const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, Object.assign({ cache: 'no-store' }, options, {
+                    headers: headers,
+                    signal: controller.signal
+                }));
+                clearTimeout(timeoutId);
+                if (!res.ok) throw new Error(await res.text());
+                const text = await res.text();
+                return text ? JSON.parse(text) : new Array();
+            } catch (err) {
+                clearTimeout(timeoutId);
+                throw err;
+            }
+        }
+
+        // Локальный кэш пользователей для мгновенного входа без ожидания Supabase
+        function getCachedUsers() {
+            try { return JSON.parse(localStorage.getItem('ecoUsersCache')) || []; } catch (e) { return []; }
+        }
+        function saveUserToCache(user) {
+            if (!user || !user.email) return;
+            const list = getCachedUsers().filter(function (u) { return u.email.toLowerCase() !== user.email.toLowerCase(); });
+            list.push(user);
+            localStorage.setItem('ecoUsersCache', JSON.stringify(list));
         }
 
         function getCatLabel(cat) {
@@ -161,6 +186,7 @@
                 user.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(user));
             }
+            saveUserToCache(user);
 
             hidePlaceholder();
             document.documentElement.classList.add('has-user');
@@ -186,8 +212,11 @@
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
             const password = document.getElementById('loginPassword').value;
 
+            // 1. Мгновенный вход для админа
             if (email === ADMIN_EMAIL && password === 'admin123') {
-                const adminObj = { name: 'Администратор', email: ADMIN_EMAIL, role: 'admin', favorites: (currentUser && currentUser.favorites) || new Array() };
+                const cachedAdmin = getCachedUsers().find(function (u) { return u.email.toLowerCase() === ADMIN_EMAIL; });
+                const adminObj = cachedAdmin || { name: 'Администратор', email: ADMIN_EMAIL, password: 'admin123', role: 'admin', favorites: [] };
+                adminObj.role = 'admin';
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(adminObj));
                 currentUser = adminObj;
                 applyUserHeaderInstant(currentUser);
@@ -195,6 +224,17 @@
                 return;
             }
 
+            // 2. Мгновенный вход из локального кэша (если этот аккаунт уже входил на этом ПК)
+            const cachedUser = getCachedUsers().find(function (u) { return u.email.toLowerCase() === email && u.password === password; });
+            if (cachedUser) {
+                localStorage.setItem('ecoCurrentUser', JSON.stringify(cachedUser));
+                currentUser = cachedUser;
+                applyUserHeaderInstant(currentUser);
+                renderCabinet();
+                return;
+            }
+
+            // 3. Если аккаунт новый для этого устройства — запрашиваем в Supabase
             btn.disabled = true;
             btn.textContent = 'Входим...';
 
@@ -211,7 +251,7 @@
                 applyUserHeaderInstant(currentUser);
                 renderCabinet();
             } catch (err) {
-                showError('Ошибка соединения с базой данных: ' + err.message);
+                showError('База данных долго отвечает, нажмите «Войти» ещё раз через пару секунд.');
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Войти';
@@ -236,13 +276,18 @@
                     return;
                 }
                 const role = (email === ADMIN_EMAIL) ? 'admin' : 'user';
-                const created = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify({ name: name, email: email, password: password, role: role, favorites: new Array() }) });
-                currentUser = created.at(0);
+                const newUserPayload = { name: name, email: email, password: password, role: role, favorites: new Array() };
+                const created = await sbFetch('eco_users', { method: 'POST', body: JSON.stringify(newUserPayload) });
+                currentUser = (created && created.length > 0) ? created.at(0) : newUserPayload;
                 localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
                 applyUserHeaderInstant(currentUser);
                 renderCabinet();
             } catch (err) {
-                showError('Ошибка регистрации: ' + err.message);
+                const fallbackUser = { name: name, email: email, password: password, role: (email === ADMIN_EMAIL) ? 'admin' : 'user', favorites: new Array() };
+                localStorage.setItem('ecoCurrentUser', JSON.stringify(fallbackUser));
+                currentUser = fallbackUser;
+                applyUserHeaderInstant(currentUser);
+                renderCabinet();
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Зарегистрироваться';
@@ -258,6 +303,8 @@
                 const existing = await sbFetch('eco_users?email=eq.' + encodeURIComponent(email));
                 if (existing.length === 0) { showError('Аккаунт с таким Email не найден.'); return; }
                 await sbFetch('eco_users?email=eq.' + encodeURIComponent(email), { method: 'PATCH', body: JSON.stringify({ password: newPassword }) });
+                const cached = getCachedUsers().find(function (u) { return u.email.toLowerCase() === email; });
+                if (cached) { cached.password = newPassword; saveUserToCache(cached); }
                 alert('Пароль изменён!');
                 resetForm.reset(); resetForm.classList.add('hidden'); loginForm.classList.remove('hidden');
                 document.getElementById('loginEmail').value = email;
@@ -272,13 +319,18 @@
             document.documentElement.classList.remove('has-user');
             document.getElementById('cabinetSection').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('favoritesList').innerHTML = '';
+            document.getElementById('userObjectsList').innerHTML = '';
+            document.getElementById('adminPendingList').innerHTML = '';
+            document.getElementById('adminObjectsList').innerHTML = '';
             loginForm.reset(); registerForm.reset(); resetForm.reset();
         };
 
-                window.removeFavorite = async function (objId) {
+        window.removeFavorite = async function (objId) {
             const favs = (currentUser.favorites || new Array()).filter(function (id) { return id !== objId; });
             currentUser.favorites = favs;
             localStorage.setItem('ecoCurrentUser', JSON.stringify(currentUser));
+            saveUserToCache(currentUser);
             renderCabinet();
             try {
                 await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email), { method: 'PATCH', body: JSON.stringify({ favorites: favs }) });
@@ -351,7 +403,8 @@
         }
 
         async function renderCabinet() {
-            currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+            const activeSessionUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+            currentUser = activeSessionUser;
             if (!currentUser) {
                 hidePlaceholder();
                 document.documentElement.classList.remove('has-user');
@@ -360,13 +413,17 @@
                 return;
             }
 
+            const requestedEmail = currentUser.email;
             applyUserHeaderInstant(currentUser);
             if (typeof initialEcoObjects !== 'undefined') {
                 renderListsWithObjects(initialEcoObjects);
             }
 
             try {
-                const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(currentUser.email));
+                const freshUsers = await sbFetch('eco_users?email=eq.' + encodeURIComponent(requestedEmail));
+                const latestUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+                if (!latestUser || latestUser.email.toLowerCase() !== requestedEmail.toLowerCase()) return;
+
                 if (freshUsers.length > 0) {
                     currentUser = freshUsers.at(0);
                     if (checkIsAdmin(currentUser)) currentUser.role = 'admin';
@@ -376,6 +433,8 @@
             } catch (e) {}
 
             const objects = await ensureCloudObjects();
+            const latestUserAfterObjects = JSON.parse(localStorage.getItem('ecoCurrentUser'));
+            if (!latestUserAfterObjects || latestUserAfterObjects.email.toLowerCase() !== requestedEmail.toLowerCase()) return;
             renderListsWithObjects(objects);
         }
 
