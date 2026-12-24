@@ -5,22 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Карта — ЭкоКарта: Филёвский парк</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌿%3C/text%3E%3C/svg%3E">
-    
-    <link rel="preconnect" href="https://googleapis.com">
-    <link rel="preconnect" href="https://gstatic.com" crossorigin>
-    <link href="https://googleapis.com" rel="stylesheet">
-    
-    <!-- Стили Leaflet -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-    
-    <!-- Стили Geoman -->
-    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
 
-    <!-- Ваши стили -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+    <!-- ШАПКА -->
     <header class="header">
         <div class="logo">🌿 ЭкоКарта: Филёвский парк</div>
         <div class="header-actions">
@@ -31,21 +26,25 @@
         </div>
     </header>
 
+    <!-- ПЛАШКА РЕЖИМА ВЫБОРА ТОЧКИ НА КАРТЕ -->
     <div id="pickModeBanner" class="pick-banner hidden">
         <span>📍 Нажмите на любое место на карте, чтобы поставить метку нового объекта</span>
         <button id="cancelPickModeBtn" class="btn-cancel-pick">Отмена</button>
     </div>
 
+    <!-- ФИЛЬТРЫ КАТЕГОРИЙ -->
     <div class="filters">
         <button class="filter-btn active" data-category="all">Все объекты</button>
         <button class="filter-btn" data-category="batteries">🔋 Батарейки</button>
         <button class="filter-btn" data-category="clothes">👕 Старая одежда</button>
         <button class="filter-btn" data-category="recycle">♻️ Вторсырьё</button>
-        <button class="filter-btn" data-category="trails">🥾 Зелёные маршруты</button>
+        <button class="filter-btn" data-category="trails">🥾 Зелёные тропы</button>
     </div>
 
+    <!-- КОНТЕЙНЕР КАРТЫ -->
     <div id="map"></div>
 
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ ОБЪЕКТА -->
     <div id="modal" class="modal hidden">
         <div class="modal-content">
             <span id="closeModalBtn" class="close">&times;</span>
@@ -57,27 +56,23 @@
                     <option value="batteries">🔋 Приём батареек</option>
                     <option value="clothes">👕 Старая одежда</option>
                     <option value="recycle">♻️ Вторсырьё</option>
-                    <option value="trails">🥾 Зелёный маршрут</option>
+                    <option value="trails">🥾 Зелёная тропа</option>
                 </select>
                 <input type="text" id="objAddress" placeholder="Адрес или ориентир" required>
-                <input type="text" id="objLength" class="hidden" placeholder="Протяжённость (только для маршрутов)">
-                <textarea id="objDesc" rows="3" placeholder="Описание..." required></textarea>
+                <input type="text" id="objLength" class="hidden" placeholder="Протяжённость (только для зелёных троп, например: 2.5 км)">
+                <textarea id="objDesc" rows="3" placeholder="Описание, график работы, условия приёма..." required></textarea>
                 <button type="submit" class="btn-submit">Сохранить объект</button>
             </form>
         </div>
     </div>
 
+    <!-- ПОДВАЛ -->
     <footer class="footer">
         ЭкоКарта района Филёвский парк • Сделано с заботой о природе
     </footer>
 
     <!-- Библиотеки -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    
-    <!-- ВОЗВРАЩАЕМ БИБЛИОТЕКУ GEOMAN -->
-    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
-
-    <!-- Ваши скрипты -->
     <script src="data.js"></script>
     <script src="script.js"></script>
 </body>
