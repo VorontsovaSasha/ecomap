@@ -431,6 +431,16 @@
                 }
             } catch (e) {}
 
+    (function showFavoritesFast() {
+    const localObjects = (typeof initialEcoObjects !== 'undefined') ? initialEcoObjects : [];
+    const userFavIds = currentUser.favorites || [];
+    const favObjects = localObjects.filter(function (o) { return userFavIds.includes(o.id); });
+    document.getElementById('favoritesList').innerHTML = favObjects.length === 0
+        ? '<p class="hint">У вас пока нет избранных объектов.</p>'
+        : favObjects.map(function (obj) {
+            return '<div class="admin-item"><div><b>' + obj.name + '</b> <span class="hint">(' + getCatLabel(obj.category) + ')</span><div class="hint">' + obj.address + (obj.length ? ' • ' + obj.length : '') + '</div></div><button class="btn-delete" onclick="removeFavorite(' + obj.id + ')">Убрать</button></div>';
+        }).join('');
+})();
             const objects = await ensureCloudObjects();
             const latestUserAfterObjects = JSON.parse(localStorage.getItem('ecoCurrentUser'));
             if (!latestUserAfterObjects || latestUserAfterObjects.email.toLowerCase() !== requestedEmail.toLowerCase()) return;
