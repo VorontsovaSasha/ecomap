@@ -127,8 +127,11 @@ updateHeaderUI();
 window.addEventListener('pageshow', updateHeaderUI);
 
 async function loadCloudObjects() {
-    const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : new Array();
-    ecoObjects = baseList.slice();
+    const baseList = typeof initialEcoObjects !== 'undefined' ? initialEcoObjects.slice() : [];
+    const cached = localStorage.getItem('ecoObjectsCache');
+    const cachedList = cached ? JSON.parse(cached) : [];
+
+    ecoObjects = cachedList.length > 0 ? cachedList : baseList.slice();
     renderMarkers(currentFilter);
 
     try {
@@ -154,6 +157,7 @@ async function loadCloudObjects() {
                 const missingBase = baseList.filter(function (item) { return !cloudNames.has(item.name); });
                 ecoObjects = missingBase.concat(dbObjects);
             }
+            localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
             renderMarkers(currentFilter);
         }
     } catch (e) {
