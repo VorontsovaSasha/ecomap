@@ -379,3 +379,4 @@ addForm.addEventListener('submit', async function (e) {
         alert('Не удалось сохранить объект: ' + err.message);
     }
 });
+});
