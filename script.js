@@ -308,11 +308,14 @@ map.on('click', function (e) {
 
 addForm.addEventListener('submit', async function (e) {
     e.preventDefault();
-        const submitBtn = addForm.querySelector('button[type="submit"]');
+    const submitBtn = addForm.querySelector('button[type="submit"]');
     if (submitBtn.disabled) return;
-    submitBtn.disabled = true;
+
     currentUser = JSON.parse(localStorage.getItem('ecoCurrentUser'));
     if (!selectedCoords || !currentUser) return;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Сохранение...';
 
     const isAdmin = currentUser.role === 'admin' || (currentUser.email || '').trim().toLowerCase() === ADMIN_EMAIL;
     const category = document.getElementById('objCategory').value;
@@ -332,20 +335,27 @@ addForm.addEventListener('submit', async function (e) {
     };
 
     try {
-        const created = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
-        if (created && created.length > 0) ecoObjects.push(created.at(0));
+        await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
+        
+        // Добавляем локально с временным ID, чтобы сразу отобразить на карте и в кэше
+        const newObj = Object.assign({ id: Date.now() }, payload);
+        ecoObjects.push(newObj);
+        localStorage.setItem('ecoObjectsCache', JSON.stringify(ecoObjects));
+        
         renderMarkers(currentFilter);
         addForm.reset();
         if (objLengthInput) objLengthInput.classList.add('hidden');
         modal.classList.add('hidden');
-                disablePickMode();
-        submitBtn.disabled = false;
+        disablePickMode();
         alert(isAdmin ? 'Объект успешно добавлен на карту!' : 'Заявка отправлена администратору! Объект появится на карте после проверки.');
     } catch (err) {
-        submitBtn.disabled = false;
         alert('Не удалось сохранить объект: ' + err.message);
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Сохранить объект';
     }
 });
+
 
 if (map.pm) {
     map.pm.addControls({
