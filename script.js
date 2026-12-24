@@ -147,7 +147,6 @@ async function loadCloudObjects() {
         console.warn('Используются локальные точки:', e);
     }
 }
-
 window.toggleFavorite = function (objId) {
     if (!currentUser) return;
     let userFavs = currentUser.favorites || [];
@@ -226,7 +225,6 @@ function renderMarkers(categoryFilter) {
             marker.on('click', function () {
                 if (obj.category === 'trails' && trailPaths[obj.name]) {
                     if (activeTrailId === obj.id) {
-                                            if (activeTrailId === obj.id) {
                         hideTrailPath();
                     } else {
                         showTrailPath(obj);
@@ -361,4 +359,3 @@ if (map.pm) {
         alert("Линия нарисована! Координаты выведены в консоль (F12).");
     });
 }
-
