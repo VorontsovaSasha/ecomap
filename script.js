@@ -359,6 +359,9 @@ addForm.addEventListener('submit', async function (e) {
     try {
         const created = await sbFetch('eco_objects', { method: 'POST', body: JSON.stringify(payload) });
         if (created && created.length > 0) ecoObjects.push(created.at(0));
+        const cachedList = JSON.parse(localStorage.getItem('ecoObjectsCache') || '[]');
+        cachedList.push(created.at(0));
+        localStorage.setItem('ecoObjectsCache', JSON.stringify(cachedList));
         renderMarkers(currentFilter);
         addForm.reset();
         if (objLengthInput) objLengthInput.classList.add('hidden');
